@@ -148,3 +148,22 @@ quote = '''
 It's really important that implementations validate untrusted input.
 '''
 ```
+
+## Citing for a file that cannot hold comments
+
+Some of what implements a requirement cannot hold a comment: an object file, a binary, a generated table. A `toml` file beside it can cite for it. The `[artifact]` table names the file, by its path relative to the `toml` file, and the SHA-256 digest of the bytes that the citations were made for. Each `[[implementation]]` entry is a citation that those bytes implement the quote, with an optional `reason`:
+
+```toml
+target = "my-spec.md#section"
+
+[artifact]
+path = "decode.o"
+sha256 = "c7c5c1d70c5dec4416ab6158afd0b223ef40c29b1dc1f97ed9428b94d4cadb1c"
+
+[[implementation]]
+quote = '''
+The function MUST return a 64-bit integer.
+'''
+```
+
+Duvet reads the artifact and reports an error where its digest differs from the one in the table, so the citations cannot outlive the bytes they were made for. In the reports, the comment of each of these citations names the artifact and its digest. The `toml` file is loaded as a requirement file, by a `[[requirement]]` pattern in the [configuration](./config.md).
