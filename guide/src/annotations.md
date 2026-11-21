@@ -31,6 +31,17 @@ fn my_test() {
 }
 ```
 
+## `proof`
+
+The source is a machine-checked proof that the cited text holds. A proof is counted wherever a `test` is counted, and the reports name it `proof`, so that a reader can tell evidence for every input from the result of a test run.
+
+```rust
+//= https://www.rfc-editor.org/rfc/rfc2324#section-2.1.1
+//= type=proof
+//# A coffee pot server MUST accept both the BREW and POST method
+//# equivalently.
+```
+
 ## `implication`
 
 The source code is both implementing and testing the cited text. This can be useful for requirements that are correct by construction. For example, let's say our specification says the following:

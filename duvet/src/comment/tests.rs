@@ -188,3 +188,31 @@ public class Foo {
     let after = lines[end as usize].trim_start();
     assert_eq!(after, "doWork();");
 }
+
+snapshot!(
+    type_proof,
+    r#"
+    //@= https://example.com/spec.txt
+    //@= type=proof
+    //@# Here is my citation
+    "#
+);
+
+snapshot!(
+    type_proof_with_reason,
+    r#"
+    //@= https://example.com/spec.txt
+    //@= type=proof
+    //@= reason=This theorem states the cited text for every input
+    //@# Here is my citation
+    "#
+);
+
+snapshot!(
+    type_invalid,
+    r#"
+    //@= https://example.com/spec.txt
+    //@= type=prove
+    //@# Here is my citation
+    "#
+);

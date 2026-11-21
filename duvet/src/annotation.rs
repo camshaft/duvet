@@ -234,17 +234,103 @@ impl FromStr for AnnotationType {
             _ => Err(error!(
                 "Invalid annotation type {:?}, expected one of {:?}",
                 v,
-                [
-                    "spec",
-                    "test",
-                    "implementation",
-                    "exception",
-                    "todo",
-                    "implication"
-                ]
+                Self::NAMES
             )),
         }
     }
+}
+
+impl AnnotationType {
+    /// The names of the types, as they are written in an annotation
+    pub const NAMES: [&'static str; 6] = [
+        "spec",
+        "test",
+        "implementation",
+        "exception",
+        "todo",
+        "implication",
+    ];
+}
+
+/// A more specific kind of annotation, written in place of the type it refines.
+///
+/// A kind never changes how coverage is computed: the annotation counts as its base type. It is
+/// recorded as a tag of the annotation, which every report format already carries, so that a
+/// report can tell the kinds apart.
+#[derive(Clone, Copy, Debug, PartialEq, PartialOrd, Eq, Ord, Hash)]
+pub enum AnnotationKind {
+    /// A machine-checked proof that the cited text holds, counted as a test.
+    ///
+    /// A proof covers every input, where a test covers the inputs that it runs.
+    Proof,
+}
+
+impl AnnotationKind {
+    pub const ALL: [Self; 1] = [Self::Proof];
+
+    /// The type that an annotation of this kind is counted as
+    pub fn base(self) -> AnnotationType {
+        match self {
+            Self::Proof => AnnotationType::Test,
+        }
+    }
+
+    /// The name of the kind, as it is written in an annotation and recorded in its tags
+    pub fn name(self) -> &'static str {
+        match self {
+            Self::Proof => "proof",
+        }
+    }
+
+    /// The kind that the type and the tags of an annotation record
+    pub fn of(annotation: &Annotation) -> Option<Self> {
+        Self::ALL
+            .into_iter()
+            .find(|kind| annotation.anno == kind.base() && annotation.tags.contains(kind.name()))
+    }
+}
+
+impl fmt::Display for AnnotationKind {
+    fn fmt(&self, f: &mut fmt::Formatter) -> fmt::Result {
+        f.write_str(self.name())
+    }
+}
+
+impl FromStr for AnnotationKind {
+    type Err = Error;
+
+    fn from_str(v: &str) -> Result<Self, Self::Err> {
+        Self::ALL
+            .into_iter()
+            .find(|kind| v == kind.name() || v == kind.name().to_ascii_uppercase())
+            .ok_or_else(|| {
+                error!(
+                    "Invalid annotation kind {:?}, expected one of {:?}",
+                    v,
+                    Self::ALL.map(Self::name)
+                )
+            })
+    }
+}
+
+/// Parses the `type` of an annotation in a comment.
+///
+/// The value names a type, or a kind, which stands for the type that it refines.
+pub fn parse_type(v: &str) -> Result<(AnnotationType, Option<AnnotationKind>)> {
+    if let Ok(kind) = v.parse::<AnnotationKind>() {
+        return Ok((kind.base(), Some(kind)));
+    }
+
+    if let Ok(ty) = v.parse::<AnnotationType>() {
+        return Ok((ty, None));
+    }
+
+    let mut expected = AnnotationType::NAMES.to_vec();
+    expected.extend(AnnotationKind::ALL.map(AnnotationKind::name));
+    Err(error!(
+        "Invalid annotation type {:?}, expected one of {:?}",
+        v, expected
+    ))
 }
 
 // The order is in terms of priority from least to greatest

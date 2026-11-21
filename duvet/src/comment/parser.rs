@@ -3,7 +3,7 @@
 
 use super::tokenizer::Token;
 use crate::{
-    annotation::{Annotation, AnnotationLevel, AnnotationType},
+    annotation::{self, Annotation, AnnotationKind, AnnotationLevel, AnnotationType},
     specification::Format,
     Error,
 };
@@ -35,6 +35,7 @@ struct Meta {
     first_meta: Option<Slice>,
     target: Option<Slice>,
     anno: Option<(AnnotationType, Slice)>,
+    kind: Option<AnnotationKind>,
     reason: Vec<Slice>,
     line: usize,
     feature: Option<Slice>,
@@ -58,7 +59,8 @@ impl Meta {
                 self.format.replace((format, value)).map(|v| v.1)
             }
             Some("type") => {
-                let ty = value.parse()?;
+                let (ty, kind) = annotation::parse_type(&value)?;
+                self.kind = kind;
                 self.anno.replace((ty, value)).map(|v| v.1)
             }
             Some("reason") => {
@@ -173,7 +175,12 @@ impl Meta {
                 .map(|v| v.to_string())
                 .unwrap_or_default(),
             feature: self.feature.map(|v| v.to_string()).unwrap_or_default(),
-            tags: Default::default(),
+            // a kind is recorded as a tag, which every report carries
+            tags: self
+                .kind
+                .iter()
+                .map(|kind| kind.name().to_string())
+                .collect(),
             blob_link,
         };
 

@@ -3,7 +3,7 @@
 
 use super::{Reference, ReportResult, TargetReport};
 use crate::{
-    annotation::{AnnotationLevel, AnnotationType},
+    annotation::{AnnotationKind, AnnotationLevel, AnnotationType},
     specification::Line,
     target::Target,
     Result,
@@ -260,6 +260,7 @@ struct RefStatus {
     implementation: bool,
     implication: bool,
     test: bool,
+    proof: bool,
     exception: bool,
     todo: bool,
     level: AnnotationLevel,
@@ -284,6 +285,7 @@ impl fmt::Display for RefStatus {
         status!(implementation);
         status!(implication);
         status!(test);
+        status!(proof);
         status!(exception);
         status!(todo);
 
@@ -304,7 +306,11 @@ impl RefStatus {
             }
             AnnotationType::Citation => self.implementation = true,
             AnnotationType::Implication => self.implication = true,
-            AnnotationType::Test => self.test = true,
+            // a kind is named instead of the type that it is counted as
+            AnnotationType::Test => match AnnotationKind::of(&r.annotation) {
+                Some(AnnotationKind::Proof) => self.proof = true,
+                None => self.test = true,
+            },
             AnnotationType::Exception => self.exception = true,
             AnnotationType::Todo => self.todo = true,
         }
@@ -315,6 +321,17 @@ impl RefStatus {
 mod tests {
     use super::*;
     use bolero::check;
+
+    #[test]
+    fn proof_status_test() {
+        let status = RefStatus {
+            test: true,
+            proof: true,
+            level: AnnotationLevel::Must,
+            ..Default::default()
+        };
+        assert_eq!(status.to_string(), "!MUST,test,proof");
+    }
 
     #[test]
     fn status_test() {
