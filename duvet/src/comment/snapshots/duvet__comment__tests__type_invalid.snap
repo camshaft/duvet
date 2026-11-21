@@ -24,6 +24,6 @@ expression: "parse(\"//@=,//@#\",\nr#\"\n    //@= https://example.com/spec.txt\n
         },
     },
     [
-        "Invalid annotation type \"prove\", expected one of [\"spec\", \"test\", \"implementation\", \"exception\", \"todo\", \"implication\", \"statement\", \"proof\"]",
+        "Invalid annotation type \"prove\", expected one of [\"spec\", \"test\", \"implementation\", \"exception\", \"todo\", \"implication\", \"statement\", \"proof\", \"assumption\"]",
     ],
 )

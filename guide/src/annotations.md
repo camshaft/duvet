@@ -96,6 +96,20 @@ fn the_function() -> Result<u64, Error> {
 }
 ```
 
+## `assumption`
+
+The cited text is taken on trust. An assumption is a requirement on the surroundings of the source code, such as its caller or the machine it runs on: the code relies on it and does nothing to establish it. An assumption is counted wherever an `exception` is counted, and the reports name it `assumption`. Its reason says why it is trusted.
+
+```rust
+//= my-spec.md#section
+//= type=assumption
+//= reason=The caller validates the arguments before it calls.
+//# The arguments MUST be valid.
+fn the_function(arguments: Arguments) -> u64 {
+    // implementation here
+}
+```
+
 ## `todo`
 
 Some requirements may not be currently implemented but are on the product's roadmap. Such requirements can be annotated with the `todo` type to indicate this. Optionally, the annotation can provide a tracking issue for more context/updates.

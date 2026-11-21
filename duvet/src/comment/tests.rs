@@ -225,3 +225,13 @@ snapshot!(
     //@# Here is my citation
     "#
 );
+
+snapshot!(
+    type_assumption,
+    r#"
+    //@= https://example.com/spec.txt
+    //@= type=assumption
+    //@= reason=The caller checks this before it calls
+    //@# Here is my citation
+    "#
+);

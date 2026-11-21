@@ -1,0 +1,29 @@
+---
+source: duvet/src/comment/tests.rs
+expression: "parse(\"//@=,//@#\",\nr#\"\n    //@= https://example.com/spec.txt\n    //@= type=assumption\n    //@= reason=The caller checks this before it calls\n    //@# Here is my citation\n    \"#)"
+---
+(
+    {
+        Annotation {
+            source: "file.rs",
+            anno_line: 2,
+            original_target: "https://example.com/spec.txt",
+            original_text: "https://example.com/spec.txt\n    //@= type=assumption\n    //@= reason=The caller checks this before it calls\n    //@# Here is my citation",
+            original_quote: "Here is my citation",
+            anno: Exception,
+            target: "https://example.com/spec.txt",
+            quote: "Here is my citation",
+            comment: "The caller checks this before it calls",
+            manifest_dir: "[CWD]",
+            level: Auto,
+            format: Auto,
+            tracking_issue: "",
+            feature: "",
+            tags: {
+                "assumption",
+            },
+            blob_link: None,
+        },
+    },
+    [],
+)

@@ -269,16 +269,23 @@ pub enum AnnotationKind {
     ///
     /// A proof covers every input, where a test covers the inputs that it runs.
     Proof,
+    /// The cited text is taken on trust, counted as an exception.
+    ///
+    /// An assumption is a requirement on the surroundings of the code, such as its caller or
+    /// the machine it runs on: the code relies on it and does nothing to establish it. Its
+    /// reason says why it is trusted.
+    Assumption,
 }
 
 impl AnnotationKind {
-    pub const ALL: [Self; 2] = [Self::Statement, Self::Proof];
+    pub const ALL: [Self; 3] = [Self::Statement, Self::Proof, Self::Assumption];
 
     /// The type that an annotation of this kind is counted as
     pub fn base(self) -> AnnotationType {
         match self {
             Self::Statement => AnnotationType::Citation,
             Self::Proof => AnnotationType::Test,
+            Self::Assumption => AnnotationType::Exception,
         }
     }
 
@@ -287,6 +294,7 @@ impl AnnotationKind {
         match self {
             Self::Statement => "statement",
             Self::Proof => "proof",
+            Self::Assumption => "assumption",
         }
     }
 

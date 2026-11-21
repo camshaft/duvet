@@ -263,6 +263,7 @@ struct RefStatus {
     test: bool,
     proof: bool,
     exception: bool,
+    assumption: bool,
     todo: bool,
     level: AnnotationLevel,
 }
@@ -289,6 +290,7 @@ impl fmt::Display for RefStatus {
         status!(test);
         status!(proof);
         status!(exception);
+        status!(assumption);
         status!(todo);
 
         Ok(())
@@ -316,7 +318,10 @@ impl RefStatus {
                 Some(AnnotationKind::Proof) => self.proof = true,
                 _ => self.test = true,
             },
-            AnnotationType::Exception => self.exception = true,
+            AnnotationType::Exception => match AnnotationKind::of(&r.annotation) {
+                Some(AnnotationKind::Assumption) => self.assumption = true,
+                _ => self.exception = true,
+            },
             AnnotationType::Todo => self.todo = true,
         }
     }
@@ -348,6 +353,16 @@ mod tests {
             ..Default::default()
         };
         assert_eq!(status.to_string(), "!MUST,implementation,statement,proof");
+    }
+
+    #[test]
+    fn assumption_status_test() {
+        let status = RefStatus {
+            assumption: true,
+            level: AnnotationLevel::Must,
+            ..Default::default()
+        };
+        assert_eq!(status.to_string(), "!MUST,assumption");
     }
 
     #[test]
