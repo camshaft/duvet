@@ -216,3 +216,12 @@ snapshot!(
     //@# Here is my citation
     "#
 );
+
+snapshot!(
+    type_statement,
+    r#"
+    //@= https://example.com/spec.txt
+    //@= type=statement
+    //@# Here is my citation
+    "#
+);

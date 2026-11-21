@@ -258,6 +258,7 @@ impl Comma {
 #[cfg_attr(test, derive(bolero::TypeGenerator))]
 struct RefStatus {
     implementation: bool,
+    statement: bool,
     implication: bool,
     test: bool,
     proof: bool,
@@ -283,6 +284,7 @@ impl fmt::Display for RefStatus {
         }
 
         status!(implementation);
+        status!(statement);
         status!(implication);
         status!(test);
         status!(proof);
@@ -304,12 +306,15 @@ impl RefStatus {
             AnnotationType::Spec => {
                 // implied by the level
             }
-            AnnotationType::Citation => self.implementation = true,
-            AnnotationType::Implication => self.implication = true,
             // a kind is named instead of the type that it is counted as
+            AnnotationType::Citation => match AnnotationKind::of(&r.annotation) {
+                Some(AnnotationKind::Statement) => self.statement = true,
+                _ => self.implementation = true,
+            },
+            AnnotationType::Implication => self.implication = true,
             AnnotationType::Test => match AnnotationKind::of(&r.annotation) {
                 Some(AnnotationKind::Proof) => self.proof = true,
-                None => self.test = true,
+                _ => self.test = true,
             },
             AnnotationType::Exception => self.exception = true,
             AnnotationType::Todo => self.todo = true,
@@ -331,6 +336,18 @@ mod tests {
             ..Default::default()
         };
         assert_eq!(status.to_string(), "!MUST,test,proof");
+    }
+
+    #[test]
+    fn statement_status_test() {
+        let status = RefStatus {
+            implementation: true,
+            statement: true,
+            proof: true,
+            level: AnnotationLevel::Must,
+            ..Default::default()
+        };
+        assert_eq!(status.to_string(), "!MUST,implementation,statement,proof");
     }
 
     #[test]

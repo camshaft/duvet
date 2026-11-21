@@ -259,6 +259,12 @@ impl AnnotationType {
 /// report can tell the kinds apart.
 #[derive(Clone, Copy, Debug, PartialEq, PartialOrd, Eq, Ord, Hash)]
 pub enum AnnotationKind {
+    /// A formal statement of the cited text, such as a definition or a clause of a contract,
+    /// counted as an implementation.
+    ///
+    /// A statement says in logic what the cited text says in words. A proof of the statement is
+    /// then evidence that the thing it is about meets the cited text.
+    Statement,
     /// A machine-checked proof that the cited text holds, counted as a test.
     ///
     /// A proof covers every input, where a test covers the inputs that it runs.
@@ -266,11 +272,12 @@ pub enum AnnotationKind {
 }
 
 impl AnnotationKind {
-    pub const ALL: [Self; 1] = [Self::Proof];
+    pub const ALL: [Self; 2] = [Self::Statement, Self::Proof];
 
     /// The type that an annotation of this kind is counted as
     pub fn base(self) -> AnnotationType {
         match self {
+            Self::Statement => AnnotationType::Citation,
             Self::Proof => AnnotationType::Test,
         }
     }
@@ -278,6 +285,7 @@ impl AnnotationKind {
     /// The name of the kind, as it is written in an annotation and recorded in its tags
     pub fn name(self) -> &'static str {
         match self {
+            Self::Statement => "statement",
             Self::Proof => "proof",
         }
     }

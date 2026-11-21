@@ -31,6 +31,17 @@ fn my_test() {
 }
 ```
 
+## `statement`
+
+The source is a formal statement of the cited text, such as a definition or a clause of a contract: it says in logic what the cited text says in words. A statement is counted wherever an `implementation` is counted, and the reports name it `statement`. A [`proof`](#proof) of the statement is then evidence that the thing it is about meets the cited text.
+
+```rust
+//= https://www.rfc-editor.org/rfc/rfc2324#section-2.1.1
+//= type=statement
+//# A coffee pot server MUST accept both the BREW and POST method
+//# equivalently.
+```
+
 ## `proof`
 
 The source is a machine-checked proof that the cited text holds. A proof is counted wherever a `test` is counted, and the reports name it `proof`, so that a reader can tell evidence for every input from the result of a test run.
