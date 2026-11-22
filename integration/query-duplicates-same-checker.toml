@@ -1,0 +1,65 @@
+source = { local = true }
+cmd = ["duvet query --check duplicates"]
+report_output = false
+
+# Only proofs that name different checkers are independent evidence. The
+# others are duplicates, as two citations of one type are:
+#
+# * `section-1`: both proofs name one checker, at two versions and in
+#   different case.
+# * `section-2`: one of the two proofs does not say what checked it.
+#
+# The proof of `section-1` by a second checker is not reported.
+[[file]]
+path = ".duvet/config.toml"
+contents = """
+'$schema' = "https://awslabs.github.io/duvet/config/v0.4.0.json"
+
+[[source]]
+pattern = "src/**/*.rs"
+
+[[specification]]
+source = "spec.md"
+"""
+
+[[file]]
+path = "src/lib.rs"
+contents = """
+//= spec.md#section-1
+//= type=proof
+//= checker=first-checker@1.2.0
+//# The function MUST return zero.
+
+//= spec.md#section-1
+//= type=proof
+//= checker=First-Checker@1.3.0
+//# The function MUST return zero.
+
+//= spec.md#section-1
+//= type=proof
+//= checker=second-checker@0.9
+//# The function MUST return zero.
+
+//= spec.md#section-2
+//= type=proof
+//= checker=first-checker@1.2.0
+//# The function MUST NOT read or write memory.
+
+//= spec.md#section-2
+//= type=proof
+//# The function MUST NOT read or write memory.
+"""
+
+[[file]]
+path = "spec.md"
+contents = """
+# Test Specification
+
+## Section 1
+
+The function MUST return zero.
+
+## Section 2
+
+The function MUST NOT read or write memory.
+"""

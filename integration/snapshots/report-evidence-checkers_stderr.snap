@@ -1,0 +1,92 @@
+---
+source: xtask/src/tests.rs
+expression: stderr
+---
+$ duvet report
+EXIT: Some(1)
+  Extracting requirements
+   Extracted requirements from 1 specifications 
+    Scanning sources
+     Scanned 7 sources 
+     Parsing annotations
+      Parsed 13 annotations 
+     Loading specifications
+      Loaded 1 specifications 
+     Mapping sections
+      Mapped 5 sections 
+    Matching references
+     Matched 13 references 
+     Sorting references
+      Sorted 13 references 
+     Writing .duvet/reports/report.html
+       Wrote .duvet/reports/report.html 
+     Writing duvet_report.json
+       Wrote duvet_report.json 
+     Writing duvet_report_v2.json
+       Wrote duvet_report_v2.json 
+     Writing duvet_report.html
+       Wrote duvet_report.html 
+     Writing duvet_snapshot.txt
+       Wrote duvet_snapshot.txt 
+    Checking evidence
+  × missing `proof` by 2 checkers in section "memory"
+  │ of my-spec.md
+    ╭─[.duvet/requirements/my-spec/memory.toml:9:9]
+  8 │     level = "MUST"
+  9 │ ╭─▶ quote = '''
+ 10 │ │   The function MUST NOT read or write memory.
+ 11 │ ├─▶ '''
+    · ╰──── checked by `first-checker`
+ 12 │     
+    ╰────
+  help: required by `[[evidence]]` for each requirement
+
+  × missing `proof` by 2 checkers in section "registers"
+  │ of my-spec.md
+    ╭─[.duvet/requirements/my-spec/registers.toml:9:9]
+  8 │     level = "MUST"
+  9 │ ╭─▶ quote = '''
+ 10 │ │   The function MUST NOT change a register.
+ 11 │ ├─▶ '''
+    · ╰──── checked by `first-checker`
+ 12 │     
+    ╰────
+  help: required by `[[evidence]]` for each requirement
+
+  × missing `proof` by 2 checkers in section "result"
+  │ of my-spec.md
+    ╭─[.duvet/requirements/my-spec/result.toml:9:9]
+  8 │     level = "MUST"
+  9 │ ╭─▶ quote = '''
+ 10 │ │   The function MUST return zero.
+ 11 │ ├─▶ '''
+    · ╰──── checked by `first-checker`
+ 12 │     
+    ╰────
+  help: required by `[[evidence]]` for each requirement
+
+  × missing `proof` in section "stack"
+  │ of my-spec.md
+    ╭─[.duvet/requirements/my-spec/stack.toml:9:9]
+  8 │     level = "MUST"
+  9 │ ╭─▶ quote = '''
+ 10 │ │   The function MUST NOT use the stack.
+ 11 │ ├─▶ '''
+    · ╰──── has no citation
+ 12 │     
+    ╰────
+  help: required by `[[evidence]]` for each requirement
+
+  × missing `proof` by 2 checkers in section "time"
+  │ of my-spec.md
+    ╭─[.duvet/requirements/my-spec/time.toml:9:9]
+  8 │     level = "MUST"
+  9 │ ╭─▶ quote = '''
+ 10 │ │   The function MUST NOT branch on a secret.
+ 11 │ ├─▶ '''
+    · ╰──── checked by `first-checker`
+ 12 │     
+    ╰────
+  help: required by `[[evidence]]` for each requirement
+
+  × encountered 5 errors while checking evidence

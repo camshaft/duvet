@@ -1,0 +1,10 @@
+---
+source: duvet/src/comment/tests.rs
+expression: "parse(\"//@=,//@#\",\nr#\"\n    //@= https://example.com/spec.txt\n    //@= type=test\n    //@= checker=my-checker@1.2.0\n    //@# Here is my citation\n    \"#)"
+---
+(
+    {},
+    [
+        "invalid key for an annotation that is not a `proof`",
+    ],
+)

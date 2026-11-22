@@ -39,6 +39,6 @@ EXIT: Some(1)
     · ╰──── has `test`
  12 │     require = ["proof"]
     ╰────
-  help: required by the `require` of the requirement
+  help: required by the requirement itself
 
   × encountered 1 errors while checking evidence

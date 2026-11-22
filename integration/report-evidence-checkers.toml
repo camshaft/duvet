@@ -1,0 +1,100 @@
+source = { local = true }
+# `checkers = 2` asks for two different checkers that each prove the whole of
+# a requirement. The report names each requirement that has fewer:
+#
+# * `result`: both proofs name one checker, at two versions.
+# * `memory`: one of the two proofs does not say what checked it.
+# * `registers`: the proof of the second checker cites part of the requirement.
+# * `time`: both proofs name one checker, in different case.
+# * `stack`: nothing proves the requirement, which is reported as a missing
+#   `proof` and not a second time for its checkers.
+cmd = ["duvet report"]
+
+[[file]]
+path = ".duvet/config.toml"
+contents = """
+'$schema' = "https://awslabs.github.io/duvet/config/v0.4.0.json"
+
+[[source]]
+pattern = "src/**/*.rs"
+
+[[specification]]
+source = "my-spec.md"
+
+[[evidence]]
+require = ["proof"]
+checkers = 2
+"""
+
+[[file]]
+path = "src/first.rs"
+contents = """
+//= my-spec.md#result
+//= type=proof
+//= checker=first-checker@1.2.0
+//# The function MUST return zero.
+
+//= my-spec.md#memory
+//= type=proof
+//= checker=first-checker@1.2.0
+//# The function MUST NOT read or write memory.
+
+//= my-spec.md#registers
+//= type=proof
+//= checker=first-checker@1.2.0
+//# The function MUST NOT change a register.
+
+//= my-spec.md#time
+//= type=proof
+//= checker=first-checker@1.2.0
+//# The function MUST NOT branch on a secret.
+"""
+
+[[file]]
+path = "src/second.rs"
+contents = """
+//= my-spec.md#result
+//= type=proof
+//= checker=first-checker@1.3.0
+//# The function MUST return zero.
+
+//= my-spec.md#memory
+//= type=proof
+//# The function MUST NOT read or write memory.
+
+//= my-spec.md#registers
+//= type=proof
+//= checker=second-checker@0.9
+//# The function MUST NOT change
+
+//= my-spec.md#time
+//= type=proof
+//= checker=First-Checker@1.2.0
+//# The function MUST NOT branch on a secret.
+"""
+
+[[file]]
+path = "my-spec.md"
+contents = """
+# My spec
+
+## Result
+
+The function MUST return zero.
+
+## Memory
+
+The function MUST NOT read or write memory.
+
+## Registers
+
+The function MUST NOT change a register.
+
+## Time
+
+The function MUST NOT branch on a secret.
+
+## Stack
+
+The function MUST NOT use the stack.
+"""

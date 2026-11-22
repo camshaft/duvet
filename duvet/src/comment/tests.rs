@@ -235,3 +235,55 @@ snapshot!(
     //@# Here is my citation
     "#
 );
+
+snapshot!(
+    type_proof_checker,
+    r#"
+    //@= https://example.com/spec.txt
+    //@= type=proof
+    //@= checker=my-checker@1.2.0
+    //@= model=my-machine@2024.1
+    //@# Here is my citation
+    "#
+);
+
+snapshot!(
+    type_proof_checker_without_version,
+    r#"
+    //@= https://example.com/spec.txt
+    //@= type=proof
+    //@= checker=my-checker
+    //@# Here is my citation
+    "#
+);
+
+snapshot!(
+    type_proof_checker_invalid,
+    r#"
+    //@= https://example.com/spec.txt
+    //@= type=proof
+    //@= checker=my checker, version 1
+    //@# Here is my citation
+    "#
+);
+
+snapshot!(
+    type_proof_checker_duplicate,
+    r#"
+    //@= https://example.com/spec.txt
+    //@= type=proof
+    //@= checker=my-checker@1.2.0
+    //@= checker=other-checker@3
+    //@# Here is my citation
+    "#
+);
+
+snapshot!(
+    type_test_checker,
+    r#"
+    //@= https://example.com/spec.txt
+    //@= type=test
+    //@= checker=my-checker@1.2.0
+    //@# Here is my citation
+    "#
+);

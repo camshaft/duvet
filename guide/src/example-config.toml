@@ -43,6 +43,7 @@ pattern = ".duvet/implications/**/*.toml"
 target = "my-specification.md"   # Sets the specifications that the entry applies to
 level = "MUST"                   # Only applies to the requirements at this level
 require = ["statement", "proof"] # Lists the kinds of citation that each one needs
+checkers = 2                     # Sets how many different checkers have to prove each one
 
 [report.html]
 enabled = true                                           # Enables the HTML report

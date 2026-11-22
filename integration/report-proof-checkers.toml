@@ -1,0 +1,61 @@
+source = { local = true }
+# A `proof` can say what checked it: `checker` names the proof checker and
+# `model` names the model that the proof is about, each with its version. The
+# snapshot lists each proof with its fields, and the JSON reports carry them as
+# tags of the annotation.
+#
+# The requirement has two proofs, by different checkers. `checkers = 2` asks
+# for that, so the report passes.
+cmd = ["duvet report"]
+
+[[file]]
+path = ".duvet/config.toml"
+contents = """
+'$schema' = "https://awslabs.github.io/duvet/config/v0.4.0.json"
+
+[[source]]
+pattern = "src/**/*.rs"
+
+[[specification]]
+source = "my-spec.md"
+
+[[evidence]]
+target = "my-spec.md"
+level = "MUST"
+require = ["statement", "proof"]
+checkers = 2
+"""
+
+[[file]]
+path = "src/first.rs"
+contents = """
+//= my-spec.md#result
+//= type=statement
+//# The function MUST return zero.
+
+//= my-spec.md#result
+//= type=proof
+//= checker=first-checker@1.2.0
+//= model=first-machine@2024.1
+//# The function MUST return zero.
+"""
+
+[[file]]
+path = "src/second.rs"
+contents = """
+//= my-spec.md#result
+//= type=proof
+//= checker=second-checker@0.9
+//= model=second-machine@7f3a2c1
+//# The function MUST return zero.
+"""
+
+[[file]]
+path = "my-spec.md"
+contents = """
+# My spec
+
+## Result
+
+The function MUST return zero.
+"""

@@ -3,7 +3,7 @@
 
 use super::tokenizer::Token;
 use crate::{
-    annotation::{self, Annotation, AnnotationKind, AnnotationLevel, AnnotationType},
+    annotation::{self, Annotation, AnnotationKind, AnnotationLevel, AnnotationType, ProofField},
     specification::Format,
     Error,
 };
@@ -36,6 +36,8 @@ struct Meta {
     target: Option<Slice>,
     anno: Option<(AnnotationType, Slice)>,
     kind: Option<AnnotationKind>,
+    checker: Option<Slice>,
+    model: Option<Slice>,
     reason: Vec<Slice>,
     line: usize,
     feature: Option<Slice>,
@@ -66,6 +68,18 @@ impl Meta {
             Some("reason") => {
                 self.reason.push(value);
                 None
+            }
+            Some("checker") => {
+                ProofField::Checker
+                    .validate(&value)
+                    .map_err(|err| value.error(err, "defined here"))?;
+                self.checker.replace(value)
+            }
+            Some("model") => {
+                ProofField::Model
+                    .validate(&value)
+                    .map_err(|err| value.error(err, "defined here"))?;
+                self.model.replace(value)
             }
             Some("feature") => self.feature.replace(value),
             Some("tracking-issue") => self.tracking_issue.replace(value),
@@ -128,6 +142,16 @@ impl Meta {
             }
         }
 
+        // only a proof says what checked it
+        if self.kind != Some(AnnotationKind::Proof) {
+            if let Some(value) = self.checker.as_ref().or(self.model.as_ref()) {
+                return Err(value.error(
+                    error!("invalid key for an annotation that is not a `proof`"),
+                    "defined here",
+                ));
+            }
+        }
+
         let mut original_text = first_meta.range();
         let mut original_quote = original_text.clone();
 
@@ -175,11 +199,13 @@ impl Meta {
                 .map(|v| v.to_string())
                 .unwrap_or_default(),
             feature: self.feature.map(|v| v.to_string()).unwrap_or_default(),
-            // a kind is recorded as a tag, which every report carries
+            // a kind and what checked a proof are recorded as tags, which every report carries
             tags: self
                 .kind
                 .iter()
                 .map(|kind| kind.name().to_string())
+                .chain(self.checker.iter().map(|v| ProofField::Checker.tag(v)))
+                .chain(self.model.iter().map(|v| ProofField::Model.tag(v)))
                 .collect(),
             blob_link,
             required: None,

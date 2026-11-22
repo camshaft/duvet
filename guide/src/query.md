@@ -22,6 +22,8 @@ $ duvet query -c implementation -c test
 
 Annotations of type `citation`, `implication`, and `exception` count as implementation. `todo` annotations are tracked separately — a requirement covered only by `todo` annotations is reported as "TODO only" by the `implementation` check, not as implemented.
 
+Two `proof` annotations that name different [checkers](./annotations.md#proof) are independent evidence of one text, which is what [`checkers`](./reports.md#required-evidence) asks a requirement to have. The `duplicates` check does not report them as duplicates of each other. It reports two proofs that name one checker, whatever its versions, and a proof that names no checker beside any other.
+
 ## Scope filters
 
 By default each check considers every annotation in the project. Two flags narrow the scope:

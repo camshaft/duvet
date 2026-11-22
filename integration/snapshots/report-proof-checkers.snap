@@ -1,0 +1,7 @@
+---
+source: xtask/src/tests.rs
+expression: snapshot
+---
+SPECIFICATION: [My spec](my-spec.md)
+  SECTION: [Result](#result)
+    TEXT[!MUST,statement,proof(checker=first-checker@1.2.0,model=first-machine@2024.1),proof(checker=second-checker@0.9,model=second-machine@7f3a2c1)]: The function MUST return zero.

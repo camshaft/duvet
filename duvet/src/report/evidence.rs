@@ -12,12 +12,16 @@
 
 use super::{Reference, ReportResult, TargetReport};
 use crate::{
-    annotation::{Annotation, AnnotationLevel, AnnotationType, Evidence, Required},
+    annotation::{Annotation, AnnotationLevel, AnnotationType, Checker, Evidence, Required},
     target::Target,
     Error, Result,
 };
 use duvet_core::{error, progress};
-use std::{collections::BTreeMap, fmt, sync::Arc};
+use std::{
+    collections::{BTreeMap, BTreeSet},
+    fmt,
+    sync::Arc,
+};
 
 /// How a target matches: as a `[[source]]` pattern does, where `*` and `?` stay within a
 /// directory and `**` matches any number of directories
@@ -70,7 +74,7 @@ impl Rule {
     }
 
     /// The entry, as the configuration writes it
-    fn entry(&self) -> String {
+    pub(crate) fn entry(&self) -> String {
         let mut entry = vec![];
 
         if let Some(target) = &self.target {
@@ -264,8 +268,13 @@ fn check_target(
             continue;
         };
 
+        // a checker counts once, whatever its version and the case of its name
+        let checker = Checker::of(&reference.annotation);
+
         for offset in reference.start()..reference.end() {
-            coverage.entry(offset).or_default().insert(evidence);
+            let found = coverage.entry(offset).or_default();
+            found.insert(evidence);
+            found.checkers.extend(checker);
         }
     }
 
@@ -275,16 +284,20 @@ fn check_target(
 }
 
 /// The evidence that is found at an offset of a specification
-#[derive(Clone, Copy, Debug, Default)]
-struct Found(u8);
+#[derive(Clone, Debug, Default)]
+struct Found<'a> {
+    evidence: u8,
+    /// The checkers that the proofs at the offset name
+    checkers: BTreeSet<Checker<'a>>,
+}
 
-impl Found {
+impl Found<'_> {
     fn insert(&mut self, evidence: Evidence) {
-        self.0 |= 1 << evidence as u8;
+        self.evidence |= 1 << evidence as u8;
     }
 
-    fn contains(self, evidence: Evidence) -> bool {
-        self.0 & (1 << evidence as u8) != 0
+    fn contains(&self, evidence: Evidence) -> bool {
+        self.evidence & (1 << evidence as u8) != 0
     }
 }
 
@@ -301,9 +314,10 @@ struct Requirement<'a> {
 
 impl Requirement<'_> {
     fn check(&self, coverage: &BTreeMap<usize, Found>, errors: &mut Vec<Error>) {
-        // how much of the text of the requirement each evidence covers
+        // how much of the text of the requirement each evidence and each checker covers
         let mut len = 0;
         let mut covered = [0usize; Evidence::ALL.len()];
+        let mut checked: BTreeMap<Checker, usize> = BTreeMap::new();
 
         for reference in &self.references {
             for offset in reference.start()..reference.end() {
@@ -318,6 +332,10 @@ impl Requirement<'_> {
                         covered[evidence as usize] += 1;
                     }
                 }
+
+                for checker in found.checkers.iter().copied() {
+                    *checked.entry(checker).or_default() += 1;
+                }
             }
         }
 
@@ -331,7 +349,17 @@ impl Requirement<'_> {
             }
         }
 
-        if missing.is_empty() && partial.is_empty() {
+        // the checkers that prove the whole of the requirement
+        let checkers: Vec<_> = checked
+            .iter()
+            .filter(|(_, covered)| **covered == len)
+            .map(|(checker, _)| *checker)
+            .collect();
+        // a requirement that has no proof is reported as that
+        let lacks_checkers =
+            checkers.len() < self.required.checkers && !missing.contains(&Evidence::Proof);
+
+        if missing.is_empty() && partial.is_empty() && !lacks_checkers {
             return;
         }
 
@@ -347,7 +375,7 @@ impl Requirement<'_> {
 
         let help = match self.rule {
             Some(rule) => format!("required by `[[evidence]]` for {rule:#}"),
-            None => "required by the `require` of the requirement".to_string(),
+            None => "required by the requirement itself".to_string(),
         };
 
         let mut push = |error: Error, label: &str| {
@@ -391,6 +419,22 @@ impl Requirement<'_> {
             let partial = List(&partial);
             push(
                 error!("partial {} in section {:?}\nof {}", partial, section, path),
+                &label,
+            );
+        }
+
+        if lacks_checkers {
+            let required = self.required.checkers;
+            let label = if checkers.is_empty() {
+                "no checker is named for the whole of this".to_string()
+            } else {
+                format!("checked by {}", List(&checkers))
+            };
+            push(
+                error!(
+                    "missing `proof` by {} checkers in section {:?}\nof {}",
+                    required, section, path
+                ),
                 &label,
             );
         }
@@ -443,17 +487,17 @@ impl fmt::Display for Parts<'_> {
     }
 }
 
-/// Writes evidence as a list in a sentence
-struct List<'a>(&'a [Evidence]);
+/// Writes names as a list in a sentence
+struct List<'a, T>(&'a [T]);
 
-impl fmt::Display for List<'_> {
+impl<T: fmt::Display> fmt::Display for List<'_, T> {
     fn fmt(&self, f: &mut fmt::Formatter) -> fmt::Result {
-        for (idx, evidence) in self.0.iter().enumerate() {
+        for (idx, name) in self.0.iter().enumerate() {
             if idx > 0 {
                 let is_last = idx + 1 == self.0.len();
                 f.write_str(if is_last { " and " } else { ", " })?;
             }
-            write!(f, "`{evidence}`")?;
+            write!(f, "`{name}`")?;
         }
         Ok(())
     }
@@ -468,6 +512,7 @@ mod tests {
     fn required(evidence: &[Evidence]) -> Required {
         Required {
             evidence: evidence.iter().copied().collect(),
+            checkers: 0,
         }
     }
 
@@ -620,6 +665,24 @@ mod tests {
             List(&[Implementation, Statement, Proof]).to_string(),
             "`implementation`, `statement` and `proof`"
         );
+    }
+
+    /// A checker is its name, whatever its version and the case of the name
+    #[test]
+    fn checker_is_its_name() {
+        let checker = Checker::new("my-checker@1.2.0");
+        assert_eq!(checker, Checker::new("my-checker@2"));
+        assert_eq!(checker, Checker::new("My-Checker"));
+        assert_ne!(checker, Checker::new("my-checker2"));
+        assert_ne!(checker, Checker::new("my"));
+
+        // a checker counts once, and is written as it was read first
+        let mut checkers = BTreeSet::new();
+        for value in ["My-Checker@1", "my-checker@2", "MY-CHECKER"] {
+            checkers.insert(Checker::new(value));
+        }
+        let checkers: Vec<_> = checkers.into_iter().collect();
+        assert_eq!(List(&checkers).to_string(), "`My-Checker`");
     }
 
     #[test]

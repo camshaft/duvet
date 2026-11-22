@@ -1,0 +1,45 @@
+source = { local = true }
+cmd = ["duvet query --check duplicates"]
+report_output = false
+
+# Two proofs that name different checkers are independent evidence of one
+# sentence, which is what `checkers = 2` asks a requirement to have. Neither
+# is a duplicate of the other, so the check passes.
+[[file]]
+path = ".duvet/config.toml"
+contents = """
+'$schema' = "https://awslabs.github.io/duvet/config/v0.4.0.json"
+
+[[source]]
+pattern = "src/**/*.rs"
+
+[[specification]]
+source = "spec.md"
+"""
+
+[[file]]
+path = "src/lib.rs"
+contents = """
+//= spec.md#section-1
+//# The function MUST return zero.
+
+//= spec.md#section-1
+//= type=proof
+//= checker=first-checker@1.2.0
+//# The function MUST return zero.
+
+//= spec.md#section-1
+//= type=proof
+//= checker=second-checker@0.9
+//# The function MUST return zero.
+"""
+
+[[file]]
+path = "spec.md"
+contents = """
+# Test Specification
+
+## Section 1
+
+The function MUST return zero.
+"""

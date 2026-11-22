@@ -39,7 +39,7 @@ EXIT: Some(1)
    · ╰──── has `implementation` and `test`
  7 │     require = ["implementation", "proof"]
    ╰────
-  help: required by the `require` of the requirement
+  help: required by the requirement itself
 
   × missing `proof` in section "registers"
   │ of my-spec.md

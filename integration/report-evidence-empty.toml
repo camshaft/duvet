@@ -1,0 +1,44 @@
+source = { local = true }
+# An `[[evidence]]` entry that has neither `require` nor `checkers` asks for
+# nothing. The last entry that matches a requirement applies, so the second
+# entry would exempt the requirements of `result` from the first, and nothing
+# would say so. It is an error: an entry that is meant to exempt says
+# `require = []`.
+cmd = ["duvet report"]
+
+[[file]]
+path = ".duvet/config.toml"
+contents = """
+'$schema' = "https://awslabs.github.io/duvet/config/v0.4.0.json"
+
+[[source]]
+pattern = "src/**/*.rs"
+
+[[specification]]
+source = "my-spec.md"
+
+[[evidence]]
+require = ["proof"]
+
+[[evidence]]
+target = "my-spec.md#result"
+level = "MUST"
+"""
+
+[[file]]
+path = "src/lib.rs"
+contents = """
+//= my-spec.md#result
+//= type=test
+//# The function MUST return zero.
+"""
+
+[[file]]
+path = "my-spec.md"
+contents = """
+# My spec
+
+## Result
+
+The function MUST return zero.
+"""

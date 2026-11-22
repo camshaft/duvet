@@ -69,6 +69,15 @@
       "description": "Says which evidence the requirements of some specifications need",
       "type": "object",
       "properties": {
+        "checkers": {
+          "description": "The number of different checkers that each have to prove each of the requirements",
+          "type": [
+            "integer",
+            "null"
+          ],
+          "format": "uint",
+          "minimum": 0
+        },
         "level": {
           "description": "Only applies to the requirements at this level",
           "anyOf": [
@@ -82,7 +91,10 @@
         },
         "require": {
           "description": "The kinds of citation that have to cover each of the requirements",
-          "type": "array",
+          "type": [
+            "array",
+            "null"
+          ],
           "items": {
             "$ref": "#/$defs/EvidenceKind"
           }
@@ -95,10 +107,7 @@
           ]
         }
       },
-      "additionalProperties": false,
-      "required": [
-        "require"
-      ]
+      "additionalProperties": false
     },
     "EvidenceKind": {
       "type": "string",

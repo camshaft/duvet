@@ -128,3 +128,26 @@ async fn require_of_a_removed_requirement_test() {
     assert!(replaced.contains("return one."), "{replaced}");
     assert!(!replaced.contains("return zero."), "{replaced}");
 }
+
+/// `checkers` is kept as `require` is
+#[tokio::test]
+async fn checkers_is_kept_test() {
+    let spec = result_section("The function MUST return zero.");
+    let first = write_result(&spec, None).await.unwrap();
+
+    // the two are written by hand at the end of the file, in the other order
+    let edited = first.clone() + "checkers = 2\nrequire = [\"proof\"]\n";
+
+    let second = write_result(&spec, Some(&edited)).await.unwrap();
+    let expected = first.replacen("'''\n\n", "'''\nrequire = [\"proof\"]\ncheckers = 2\n\n", 1);
+    assert_eq!(second, expected);
+
+    let changed = result_section("The function MUST return one.");
+    let error = write_result(&changed, Some(&second)).await.unwrap_err();
+    assert!(
+        error
+            .to_string()
+            .contains("would erase `require` and `checkers`"),
+        "{error}"
+    );
+}

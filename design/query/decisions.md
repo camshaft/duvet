@@ -439,6 +439,24 @@ The allow-list mechanism will be designed
 once we have more experience
 with the patterns of legitimate duplication.
 
+### Update: proofs by different checkers {#decision-8-update}
+
+A `proof` annotation can name the program that checked it,
+and `duvet report` can require
+that a number of different checkers
+each prove a requirement (`checkers = N`).
+The proofs that this asks for cite the same text,
+so zero tolerance reported them as duplicates:
+one check demanded what the other refused.
+Two proofs that name different checkers
+are therefore not compared.
+This is the first pattern of legitimate duplication to be handled,
+and it needs no allow-list:
+the annotations themselves say why both exist.
+Everything else stays strict,
+including two proofs that name the same checker
+and a proof that names none.
+
 ---
 
 ## Decision 9: Quote filtering {#decision-9}

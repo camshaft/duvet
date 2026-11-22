@@ -30,7 +30,7 @@ use crate::{
 use duvet_core::{diagnostic::IntoDiagnostic, progress};
 use glob::glob;
 use std::{
-    collections::{BTreeSet, HashMap, HashSet},
+    collections::{BTreeMap, BTreeSet, HashMap, HashSet},
     sync::Arc,
 };
 
@@ -681,13 +681,23 @@ async fn execute_duplicates(
             let annotation_type = *annotation_type;
             let annotations = annotations.clone();
             async move {
-                let classified_coverage = classify_annotation_coverage(
-                    project_data,
-                    &annotations,
-                    &annotations,
-                    &Vec::new(),
-                )
-                .await?;
+                // two proofs that name different checkers are not compared with each other
+                let sets = duplicate_sets(&annotations);
+                let is_split = sets.len() > 1;
+                let mut classified_coverage = ClassifiedCoverage::default();
+                for (annotations, covering_annotations) in sets {
+                    let classified = classify_annotation_coverage(
+                        project_data,
+                        &annotations,
+                        &covering_annotations,
+                        &Vec::new(),
+                    )
+                    .await?;
+                    classified_coverage.extend(classified);
+                }
+                if is_split {
+                    classified_coverage.sort();
+                }
                 Ok::<_, crate::Error>((annotation_type, classified_coverage))
             }
         })
@@ -762,6 +772,39 @@ fn empty_duplicates() -> Duplicates {
         some_overlap: Vec::new(),
         unique: Vec::new(),
     }
+}
+
+/// Some annotations, and the annotations that can make them redundant
+type DuplicateSet = (Vec<Arc<Annotation>>, Vec<Arc<Annotation>>);
+
+/// The sets of `annotations` that the duplicates check compares.
+///
+/// Two proofs that name different checkers are independent evidence of one text, which is what
+/// `checkers = N` asks a requirement to have, so neither is a duplicate of the other. A proof
+/// that names a checker is compared with the proofs that name the same one, whatever their
+/// versions, and with the annotations that name none. Every other annotation is compared with
+/// all of them, as it is where fewer than two checkers are named.
+fn duplicate_sets(annotations: &[Arc<Annotation>]) -> Vec<DuplicateSet> {
+    let mut unnamed = vec![];
+    let mut named: BTreeMap<annotation::Checker, Vec<Arc<Annotation>>> = BTreeMap::new();
+
+    for candidate in annotations {
+        match annotation::Checker::of(candidate) {
+            Some(checker) => named.entry(checker).or_default().push(candidate.clone()),
+            None => unnamed.push(candidate.clone()),
+        }
+    }
+
+    if named.len() < 2 {
+        return vec![(annotations.to_vec(), annotations.to_vec())];
+    }
+
+    let mut sets = vec![(unnamed.clone(), annotations.to_vec())];
+    for proofs in named.into_values() {
+        let covering = proofs.iter().chain(&unnamed).cloned().collect();
+        sets.push((proofs, covering));
+    }
+    sets
 }
 
 /// Fold an annotation's execution status across the given coverage reports
@@ -988,6 +1031,47 @@ mod tests {
                 .map(|i| i.line)
                 .collect::<Vec<_>>(),
             [11]
+        );
+    }
+
+    /// Two proofs that name different checkers are not compared with each other. Every
+    /// other pair of annotations is, as it is where fewer than two checkers are named.
+    #[test]
+    fn duplicate_sets_keep_checkers_apart() {
+        let proof = |path: &str, checker: Option<&str>| {
+            let mut proof = Arc::try_unwrap(annotation(path)).unwrap();
+            proof.anno = AnnotationType::Test;
+            proof.tags.insert("proof".to_string());
+            proof
+                .tags
+                .extend(checker.map(|checker| format!("checker={checker}")));
+            Arc::new(proof)
+        };
+
+        let unnamed = proof("unnamed.rs", None);
+        let first = proof("first.rs", Some("first"));
+        let again = proof("again.rs", Some("First"));
+        let second = proof("second.rs", Some("second"));
+
+        let one = vec![unnamed.clone(), first.clone(), again.clone()];
+        assert_eq!(duplicate_sets(&one), vec![(one.clone(), one.clone())]);
+
+        let two = vec![
+            unnamed.clone(),
+            first.clone(),
+            again.clone(),
+            second.clone(),
+        ];
+        assert_eq!(
+            duplicate_sets(&two),
+            vec![
+                (vec![unnamed.clone()], two.clone()),
+                (
+                    vec![first.clone(), again.clone()],
+                    vec![first.clone(), again.clone(), unnamed.clone()]
+                ),
+                (vec![second.clone()], vec![second.clone(), unnamed.clone()]),
+            ]
         );
     }
 }

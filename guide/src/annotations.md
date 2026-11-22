@@ -53,6 +53,25 @@ The source is a machine-checked proof that the cited text holds. A proof is coun
 //# equivalently.
 ```
 
+A proof can say what checked it, so that a reader knows what the result rests on and can tell two independent proofs of one text apart. `checker` names the proof checker, and `model` names the model that the proof is about, such as the model of a machine or of a language. Each is written as `name` or `name@version`:
+
+```rust
+//= https://www.rfc-editor.org/rfc/rfc2324#section-2.1.1
+//= type=proof
+//= checker=my-checker@1.2.0
+//= model=my-machine@2024.1
+//# A coffee pot server MUST accept both the BREW and POST method
+//# equivalently.
+```
+
+The fields are recorded as the tags `checker=my-checker@1.2.0` and `model=my-machine@2024.1` of the annotation, which the JSON and HTML reports carry. The snapshot report lists each proof with its fields, so a change of checker or of version shows in its diff:
+
+```
+TEXT[!MUST,statement,proof(checker=my-checker@1.2.0,model=my-machine@2024.1)]: A coffee pot server MUST accept both the BREW and POST method
+```
+
+A checker is known by its name, whatever its version and the case of the name: `my-checker@1.2.0`, `my-checker@2` and `My-Checker` are one checker. Two proofs of one text that name different checkers are independent evidence. A project can ask for a number of different checkers for a requirement, see [required evidence](./reports.md#required-evidence), and the [`duplicates` check](./query.md#checks) does not report such proofs as duplicates of each other.
+
 ## `implication`
 
 The source code is both implementing and testing the cited text. This can be useful for requirements that are correct by construction. For example, let's say our specification says the following:
@@ -149,7 +168,7 @@ It's really important that implementations validate untrusted input.
 '''
 ```
 
-A requirement in `toml` can say which kinds of citation it needs, with `require`. The report then fails unless each of them covers the whole text of the requirement, see [required evidence](./reports.md#required-evidence):
+A requirement in `toml` can say which kinds of citation it needs, with `require`, and how many different checkers have to prove it, with `checkers`. The report then fails unless each of them covers the whole text of the requirement, see [required evidence](./reports.md#required-evidence):
 
 ```toml
 [[spec]]

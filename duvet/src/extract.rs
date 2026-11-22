@@ -301,10 +301,11 @@ impl Feature<'_> {
 
 /// What the requirements of an extracted file say that they need.
 ///
-/// Extraction writes a requirement file again each time it runs, and the `require` of a
-/// `[[spec]]` entry is written by hand. It is carried over to the requirement that has the same
-/// text. An entry whose text is no longer a requirement of the section has nowhere to go:
-/// that is an error, since writing the file would erase what the entry asks for.
+/// Extraction writes a requirement file again each time it runs, and the `require` and the
+/// `checkers` of a `[[spec]]` entry are written by hand. They are carried over to the
+/// requirement that has the same text. An entry whose text is no longer a requirement of the
+/// section has nowhere to go: that is an error, since writing the file would erase what the
+/// entry asks for.
 #[derive(Debug, Default)]
 struct Kept {
     /// The fields of each requirement as they are written, by the text of the requirement
@@ -386,12 +387,13 @@ struct Extracted {
 struct ExtractedSpec {
     quote: Spanned<String>,
     require: Option<Spanned<IgnoredAny>>,
+    checkers: Option<Spanned<IgnoredAny>>,
 }
 
 impl ExtractedSpec {
     /// The fields that extraction does not write, each with its value as it is written
     fn fields(&self, file: &SourceFile) -> Vec<(&'static str, String)> {
-        [("require", &self.require)]
+        [("require", &self.require), ("checkers", &self.checkers)]
             .into_iter()
             .filter_map(|(name, value)| {
                 let value = file.get(value.as_ref()?.span())?;

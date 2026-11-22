@@ -254,7 +254,7 @@ fn best_occurrence(
     best.map(|(_, _, start)| start)
 }
 
-#[derive(Debug)]
+#[derive(Debug, Default)]
 pub struct ClassifiedCoverage {
     pub complete_coverage: Vec<AnnotationCoverage>,
     pub incomplete_coverage: Vec<AnnotationCoverage>,
@@ -264,6 +264,27 @@ pub struct ClassifiedCoverage {
     // Today this is exactly the `Todo` bucket; the name leaves room for other
     // kinds of pending (deferred, blocked, etc.) without another rename.
     pub pending_coverage: Vec<AnnotationCoverage>,
+}
+
+impl ClassifiedCoverage {
+    /// Adds the coverage of the annotations that were classified apart from these
+    pub fn extend(&mut self, other: Self) {
+        self.complete_coverage.extend(other.complete_coverage);
+        self.incomplete_coverage.extend(other.incomplete_coverage);
+        self.no_coverage.extend(other.no_coverage);
+        self.mixed_coverage.extend(other.mixed_coverage);
+        self.pending_coverage.extend(other.pending_coverage);
+    }
+
+    /// Puts the annotations back in their order, after they were classified apart
+    pub fn sort(&mut self) {
+        let by_target = |a: &AnnotationCoverage, b: &AnnotationCoverage| a.target.cmp(&b.target);
+        self.complete_coverage.sort_by(by_target);
+        self.incomplete_coverage.sort_by(by_target);
+        self.no_coverage.sort();
+        self.mixed_coverage.sort_by(by_target);
+        self.pending_coverage.sort_by(by_target);
+    }
 }
 
 pub async fn classify_annotation_coverage(

@@ -115,6 +115,24 @@ checks whether any annotation's quoted text is fully covered
 by another annotation of the same type
 targeting the same specification section.
 
+**Independent proofs:** A `proof` is a test
+whose evidence is a machine-checked proof,
+and it can name the program that checked it
+(`checker=name@version`).
+Two proofs that name different checkers
+are independent evidence of the same text —
+it is what `checkers = N`
+in the evidence policy of `duvet report`
+asks a requirement to have —
+so neither is a duplicate of the other.
+A checker is its name,
+without the version and without regard to case.
+A proof that names a checker is compared
+with the proofs that name the same checker
+and with the annotations of its type that name none;
+every other annotation is compared
+with all annotations of its type.
+
 **Motivation:** Annotations accumulate.
 When engineers add annotations to satisfy implementation or test checks,
 they tend to add new ones
@@ -126,7 +144,8 @@ The duplicates check enforces consolidation:
 find the one best place for each annotation.
 
 **Pass condition:** No annotation of any type is fully covered by
-another annotation of the same type.
+another annotation of the same type,
+other than a proof that names a different checker.
 
 **Known limitation:** Zero duplicates is sometimes too strict.
 There are legitimate cases where the same requirement text
@@ -134,7 +153,8 @@ appears in two test annotations —
 for example,
 two tests that both need to verify the same requirement
 from different angles.
-There is currently no mechanism to mark specific duplicates as acceptable.
+There is currently no mechanism to mark specific duplicates as acceptable;
+proofs that name different checkers are the one case that is built in.
 This is a known gap that will be addressed in a future iteration.
 See [Decision 8](decisions.md#decision-8) for discussion.
 
@@ -356,7 +376,8 @@ This enables nuanced reporting:
   Secondary = empty (not used).
 - **Duplicates check:**
   Primary = annotations of the same type
-  (the annotations are compared against themselves).
+  (the annotations are compared against themselves,
+  apart from proofs that name different checkers).
   Secondary = empty.
 
 The result categories are:

@@ -3,7 +3,7 @@
 
 use super::{Reference, ReportResult, TargetReport};
 use crate::{
-    annotation::{AnnotationLevel, AnnotationType, Evidence},
+    annotation::{AnnotationLevel, AnnotationType, Evidence, ProofField},
     specification::Line,
     target::Target,
     Result,
@@ -17,7 +17,7 @@ use duvet_core::{
     path::Path,
 };
 use std::{
-    collections::HashMap,
+    collections::{BTreeSet, HashMap},
     fs::File,
     io::{BufWriter, Write},
 };
@@ -254,7 +254,7 @@ impl Comma {
     }
 }
 
-#[derive(Clone, Copy, Default, PartialEq, Debug)]
+#[derive(Clone, Default, PartialEq, Debug)]
 #[cfg_attr(test, derive(bolero::TypeGenerator))]
 struct RefStatus {
     implementation: bool,
@@ -262,6 +262,8 @@ struct RefStatus {
     implication: bool,
     test: bool,
     proof: bool,
+    /// What checked each proof that says so, as its fields are written in an annotation
+    checked: BTreeSet<String>,
     exception: bool,
     assumption: bool,
     todo: bool,
@@ -289,6 +291,10 @@ impl fmt::Display for RefStatus {
         status!(implication);
         status!(test);
         status!(proof);
+        // a proof that says what checked it is listed with that, once for each checker and model
+        for checked in &self.checked {
+            write!(f, "{}proof({checked})", comma.comma())?;
+        }
         status!(exception);
         status!(assumption);
         status!(todo);
@@ -309,7 +315,17 @@ impl RefStatus {
             Some(Evidence::Statement) => self.statement = true,
             Some(Evidence::Implication) => self.implication = true,
             Some(Evidence::Test) => self.test = true,
-            Some(Evidence::Proof) => self.proof = true,
+            Some(Evidence::Proof) => {
+                let checked = ProofField::ALL
+                    .iter()
+                    .filter_map(|field| Some(field.tag(field.of(&r.annotation)?)))
+                    .collect::<Vec<_>>();
+                if checked.is_empty() {
+                    self.proof = true;
+                } else {
+                    self.checked.insert(checked.join(","));
+                }
+            }
             Some(Evidence::Exception) => self.exception = true,
             Some(Evidence::Assumption) => self.assumption = true,
             None => {
@@ -336,6 +352,31 @@ mod tests {
             ..Default::default()
         };
         assert_eq!(status.to_string(), "!MUST,test,proof");
+    }
+
+    #[test]
+    fn checked_proof_status_test() {
+        let checked = ["checker=first@1.0,model=machine@2.0", "checker=second@3.0"];
+        let status = RefStatus {
+            statement: true,
+            checked: checked.iter().map(|checked| checked.to_string()).collect(),
+            level: AnnotationLevel::Must,
+            ..Default::default()
+        };
+        assert_eq!(
+            status.to_string(),
+            "!MUST,statement,proof(checker=first@1.0,model=machine@2.0),proof(checker=second@3.0)"
+        );
+
+        // a proof that does not say what checked it is listed beside the ones that do
+        let status = RefStatus {
+            proof: true,
+            ..status
+        };
+        assert_eq!(
+            status.to_string(),
+            "!MUST,statement,proof,proof(checker=first@1.0,model=machine@2.0),proof(checker=second@3.0)"
+        );
     }
 
     #[test]

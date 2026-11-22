@@ -1,0 +1,9 @@
+---
+source: xtask/src/tests.rs
+expression: stderr
+---
+$ duvet report
+EXIT: Some(1)
+  × `[[evidence]]` asks for nothing: it needs `require`, `checkers` or both
+  │ target = "my-spec.md#result", level = "MUST"
+  help: `require = []` exempts the requirements that the entry matches

@@ -6,7 +6,7 @@ use crate::{
     config,
     target::{Target, TargetPath},
 };
-use duvet_core::{diagnostic::IntoDiagnostic, path::Path, Result};
+use duvet_core::{diagnostic::IntoDiagnostic, error, path::Path, Result};
 use serde::Deserialize;
 use std::sync::Arc;
 
@@ -101,14 +101,39 @@ impl Schema {
     pub fn load_evidence(&self, evidence: &mut Vec<config::Evidence>, _root: &Path) -> Result {
         for entry in self.evidence.iter() {
             let required = annotation::Required {
-                evidence: entry.require.iter().copied().map(From::from).collect(),
+                evidence: entry
+                    .require
+                    .iter()
+                    .flatten()
+                    .copied()
+                    .map(From::from)
+                    .collect(),
+                checkers: entry.checkers.unwrap_or_default(),
             };
 
-            evidence.push(config::Evidence::new(
+            let rule = config::Evidence::new(
                 entry.target.as_deref(),
                 entry.level.map(From::from),
                 required,
-            )?);
+            )?;
+
+            // The last entry that matches a requirement applies, so an entry that asks for
+            // nothing would exempt the requirements that it matches, and nothing would say
+            // so. An entry that is meant to exempt them says `require = []`.
+            if entry.require.is_none() && entry.checkers.is_none() {
+                let mut message =
+                    "`[[evidence]]` asks for nothing: it needs `require`, `checkers` or both"
+                        .to_string();
+                let entry = rule.entry();
+                if !entry.is_empty() {
+                    message.push('\n');
+                    message.push_str(&entry);
+                }
+                return Err(error!("{message}")
+                    .with_help("`require = []` exempts the requirements that the entry matches"));
+            }
+
+            evidence.push(rule);
         }
 
         Ok(())
@@ -407,7 +432,9 @@ pub struct Evidence {
     /// Only applies to the requirements at this level
     pub level: Option<Level>,
     /// The kinds of citation that have to cover each of the requirements
-    pub require: Vec<EvidenceKind>,
+    pub require: Option<Vec<EvidenceKind>>,
+    /// The number of different checkers that each have to prove each of the requirements
+    pub checkers: Option<usize>,
 }
 
 #[derive(Clone, Copy, Debug, Deserialize)]
@@ -474,6 +501,7 @@ mod tests {
             "evidence": [
                 { "target": "my-spec.md", "level": "MUST", "require": ["statement", "proof"] },
                 { "require": ["assumption"] },
+                { "target": "my-spec.md#result", "checkers": 2 },
             ],
         }))
         .unwrap();
@@ -482,12 +510,46 @@ mod tests {
         schema
             .load_evidence(&mut evidence, &Path::from("."))
             .unwrap();
-        assert_eq!(evidence.len(), 2);
+        assert_eq!(evidence.len(), 3);
         assert_eq!(
             evidence[0].to_string(),
             "each MUST requirement of \"my-spec.md\""
         );
         assert_eq!(evidence[1].to_string(), "each requirement");
+    }
+
+    /// An entry that asks for nothing is an error: it would exempt what it matches
+    #[test]
+    fn evidence_empty_entry_test() {
+        let load = |entry: serde_json::Value| {
+            let schema: Schema =
+                serde_json::from_value(serde_json::json!({ "evidence": [entry] })).unwrap();
+            let mut evidence = vec![];
+            schema
+                .load_evidence(&mut evidence, &Path::from("."))
+                .map(|()| evidence)
+        };
+
+        for entry in [
+            serde_json::json!({}),
+            serde_json::json!({ "target": "my-spec.md" }),
+            serde_json::json!({ "target": "my-spec.md#result", "level": "MUST" }),
+        ] {
+            let error = load(entry.clone()).unwrap_err();
+            assert!(
+                error.to_string().contains("asks for nothing"),
+                "{entry}: {error}"
+            );
+        }
+
+        // an entry that says what it asks for is accepted, and `require = []` exempts
+        for entry in [
+            serde_json::json!({ "target": "my-spec.md", "require": [] }),
+            serde_json::json!({ "target": "my-spec.md", "checkers": 2 }),
+            serde_json::json!({ "require": ["proof"], "checkers": 0 }),
+        ] {
+            assert_eq!(load(entry.clone()).unwrap().len(), 1, "{entry}");
+        }
     }
 
     #[test]

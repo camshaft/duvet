@@ -351,6 +351,132 @@ pub fn parse_type(v: &str) -> Result<(AnnotationType, Option<AnnotationKind>)> {
     ))
 }
 
+/// A field of a `proof` that says what checked it.
+///
+/// A proof is evidence as far as its checker and the model that it is about can be trusted, and
+/// two proofs of one text are independent evidence only where those differ. Each field is
+/// written as `name` or `name@version`, and is recorded as the tag `field=value` of the
+/// annotation, beside its kind.
+#[derive(Clone, Copy, Debug, PartialEq, PartialOrd, Eq, Ord, Hash)]
+pub enum ProofField {
+    /// The program that checked the proof
+    Checker,
+    /// The model that the proof is about, such as the model of a machine or of a language
+    Model,
+}
+
+impl ProofField {
+    pub const ALL: [Self; 2] = [Self::Checker, Self::Model];
+
+    /// The name of the field, as it is written in an annotation
+    pub fn name(self) -> &'static str {
+        match self {
+            Self::Checker => "checker",
+            Self::Model => "model",
+        }
+    }
+
+    /// The tag that records `value` for the field
+    pub fn tag(self, value: &str) -> String {
+        format!("{}={value}", self.name())
+    }
+
+    /// The value of the field, where the annotation is a proof that has it
+    pub fn of(self, annotation: &Annotation) -> Option<&str> {
+        if AnnotationKind::of(annotation) != Some(AnnotationKind::Proof) {
+            return None;
+        }
+
+        annotation
+            .tags
+            .iter()
+            .find_map(|tag| tag.strip_prefix(self.name())?.strip_prefix('='))
+    }
+
+    /// Checks that `value` is a `name` or a `name@version`.
+    ///
+    /// The reports write the value inside a list, so it holds no space, comma or bracket.
+    pub fn validate(self, value: &str) -> Result<()> {
+        let is_valid = |part: &str| {
+            !part.is_empty()
+                && !part
+                    .chars()
+                    .any(|c| c.is_whitespace() || ",()[]=@".contains(c))
+        };
+
+        let (name, version) = match value.split_once('@') {
+            Some((name, version)) => (name, Some(version)),
+            None => (value, None),
+        };
+
+        if is_valid(name) && version.is_none_or(is_valid) {
+            return Ok(());
+        }
+
+        Err(error!(
+            "Invalid {} {:?}, expected `name` or `name@version`, without spaces, commas or brackets",
+            self.name(),
+            value
+        ))
+    }
+
+    /// The name in a value of the field, without its version
+    pub fn unversioned(value: &str) -> &str {
+        value.split_once('@').map_or(value, |(name, _)| name)
+    }
+}
+
+/// The checker that a `proof` names: the name in its `checker` field, without the version.
+///
+/// Two proofs are independent evidence only where their checkers differ. A name says which
+/// checker it is whatever its case, so `my-checker@1.2.0`, `my-checker@2` and `My-Checker` are
+/// one checker. It is written as the proof that was read first writes it.
+#[derive(Clone, Copy, Debug)]
+pub struct Checker<'a>(&'a str);
+
+impl<'a> Checker<'a> {
+    /// The checker that the value of a `checker` field names
+    pub fn new(value: &'a str) -> Self {
+        Self(ProofField::unversioned(value))
+    }
+
+    /// The checker of an annotation, where it is a proof that names one
+    pub fn of(annotation: &'a Annotation) -> Option<Self> {
+        ProofField::Checker.of(annotation).map(Self::new)
+    }
+
+    /// The name as it is compared
+    fn folded(&self) -> impl Iterator<Item = char> + 'a {
+        self.0.chars().flat_map(char::to_lowercase)
+    }
+}
+
+impl PartialEq for Checker<'_> {
+    fn eq(&self, other: &Self) -> bool {
+        self.folded().eq(other.folded())
+    }
+}
+
+impl Eq for Checker<'_> {}
+
+impl PartialOrd for Checker<'_> {
+    fn partial_cmp(&self, other: &Self) -> Option<core::cmp::Ordering> {
+        Some(self.cmp(other))
+    }
+}
+
+impl Ord for Checker<'_> {
+    fn cmp(&self, other: &Self) -> core::cmp::Ordering {
+        self.folded().cmp(other.folded())
+    }
+}
+
+impl fmt::Display for Checker<'_> {
+    fn fmt(&self, f: &mut fmt::Formatter) -> fmt::Result {
+        f.write_str(self.0)
+    }
+}
+
 /// What a citation is evidence of, under the name that the reports give it: the kind of the
 /// annotation, or its type where it has no kind.
 ///
@@ -443,12 +569,14 @@ impl FromStr for Evidence {
 #[derive(Clone, Debug, Default, PartialEq, PartialOrd, Eq, Ord, Hash)]
 pub struct Required {
     pub evidence: BTreeSet<Evidence>,
+    /// The number of different checkers that each have to prove the whole of the requirement
+    pub checkers: usize,
 }
 
 impl Required {
     /// Returns `true` if the requirement needs nothing more than the default
     pub fn is_empty(&self) -> bool {
-        self.evidence.is_empty()
+        self.evidence.is_empty() && self.checkers == 0
     }
 }
 

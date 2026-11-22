@@ -123,6 +123,8 @@ struct Spec {
     quote: Spanned<String>,
     /// The kinds of citation that have to cover the requirement
     require: Option<Vec<Spanned<String>>>,
+    /// The number of different checkers that each have to prove the requirement
+    checkers: Option<usize>,
 }
 
 impl Spec {
@@ -163,9 +165,12 @@ impl Spec {
             Format::Auto
         };
 
-        let required = if let Some(values) = self.require {
-            let mut required = Required::default();
-            for value in values {
+        let required = if self.require.is_some() || self.checkers.is_some() {
+            let mut required = Required {
+                checkers: self.checkers.unwrap_or_default(),
+                ..Default::default()
+            };
+            for value in self.require.unwrap_or_default() {
                 let evidence = value.as_ref().parse().map_err(|err| {
                     source
                         .substr_range(value.span())
@@ -618,18 +623,33 @@ require = []
 
 [[spec]]
 quote = "Here is a third"
+
+[[spec]]
+quote = "Here is a fourth"
+checkers = 2
 "#;
         let (annotations, errors) = load_beside_artifact("require", toml).await;
         assert!(errors.is_empty(), "{errors:?}");
-        assert_eq!(annotations.len(), 3);
+        assert_eq!(annotations.len(), 4);
         for annotation in annotations.iter() {
             let required = annotation.required.as_ref().map(|required| {
                 let evidence = required.evidence.iter();
                 evidence.map(|evidence| evidence.name()).collect::<Vec<_>>()
             });
+            let checkers = annotation
+                .required
+                .as_ref()
+                .map(|required| required.checkers);
             match annotation.quote.as_str() {
-                "Here is a requirement" => assert_eq!(required, Some(vec!["statement", "proof"])),
+                "Here is a requirement" => {
+                    assert_eq!(required, Some(vec!["statement", "proof"]));
+                    assert_eq!(checkers, Some(0));
+                }
                 "Here is another" => assert_eq!(required, Some(vec![])),
+                "Here is a fourth" => {
+                    assert_eq!(required, Some(vec![]));
+                    assert_eq!(checkers, Some(2));
+                }
                 _ => assert_eq!(required, None),
             }
         }
