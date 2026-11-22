@@ -1,0 +1,65 @@
+---
+source: xtask/src/tests.rs
+expression: stderr
+---
+$ duvet query --check duplicates
+EXIT: Some(1)
+    Starting duvet in query mode...
+  Extracting requirements
+    Scanning sources
+     Scanned 2 sources 
+     Parsing annotations
+      Parsed 4 annotations 
+     Loading specifications
+      Loaded 1 specifications 
+     Mapping sections
+      Mapped 1 sections 
+    Matching references
+     Matched 4 references 
+
+Duplicates: ✗ FAIL
+
+  × Duplicate proof annotations
+   ╭─[src/lib.rs:1:5]
+ 1 │ ╭─▶ //= spec.md#section-1
+ 2 │ │   //= type=proof
+ 3 │ ├─▶ //# The function MUST return zero.
+   · ╰──── Duplicate
+ 4 │     
+   ╰────
+
+Advice: 
+  ☞ Related context for:
+  │  Duplicate proof annotations
+   ╭─[src/lib.rs:5:5]
+ 4 │     
+ 5 │ ╭─▶ //= spec.md#section-1
+ 6 │ │   //= type=proof
+ 7 │ ├─▶ //# The function MUST return zero.
+   · ╰──── Duplicate
+ 8 │     
+   ╰────
+
+  × Duplicate proof annotations
+   ╭─[src/lib.rs:5:5]
+ 4 │     
+ 5 │ ╭─▶ //= spec.md#section-1
+ 6 │ │   //= type=proof
+ 7 │ ├─▶ //# The function MUST return zero.
+   · ╰──── Duplicate
+ 8 │     
+   ╰────
+
+Advice: 
+  ☞ Related context for:
+  │  Duplicate proof annotations
+   ╭─[src/lib.rs:1:5]
+ 1 │ ╭─▶ //= spec.md#section-1
+ 2 │ │   //= type=proof
+ 3 │ ├─▶ //# The function MUST return zero.
+   · ╰──── Duplicate
+ 4 │     
+   ╰────
+
+
+Overall: ✗ FAIL

@@ -1,0 +1,91 @@
+source = { local = true }
+cmd = ["duvet query --check implementation,test --verbose"]
+report_output = false
+
+# The checks count a kind as the type that it refines, and say what each kind
+# in use covers by itself:
+#
+# * `implementation`: of the five requirements, statements cover three and an
+#   assumption covers one.
+# * `test`: of the five implementations, proofs cover three. The statement of
+#   section 5 has no test and no proof, and is named as a statement.
+[[file]]
+path = ".duvet/config.toml"
+contents = """
+'$schema' = "https://awslabs.github.io/duvet/config/v0.4.0.json"
+
+[[source]]
+pattern = "src/**/*.rs"
+
+[[specification]]
+source = "spec.md"
+"""
+
+[[file]]
+path = "src/lib.rs"
+contents = """
+//= spec.md#section-1
+//# The function MUST return zero.
+
+//= spec.md#section-1
+//= type=statement
+//# The function MUST return zero.
+
+//= spec.md#section-1
+//= type=test
+//# The function MUST return zero.
+
+//= spec.md#section-1
+//= type=proof
+//# The function MUST return zero.
+
+//= spec.md#section-2
+//= type=statement
+//# The function MUST NOT read or write memory.
+
+//= spec.md#section-2
+//= type=proof
+//# The function MUST NOT read or write memory.
+
+//= spec.md#section-3
+//= type=assumption
+//= reason=The caller checks the length before it calls.
+//# The caller MUST pass a buffer of eight bytes.
+
+//= spec.md#section-4
+//# The function MUST NOT change a register.
+
+//= spec.md#section-4
+//= type=test
+//# The function MUST NOT change a register.
+
+//= spec.md#section-5
+//= type=statement
+//# The function MUST NOT use the stack.
+"""
+
+[[file]]
+path = "spec.md"
+contents = """
+# Test Specification
+
+## Section 1
+
+The function MUST return zero.
+
+## Section 2
+
+The function MUST NOT read or write memory.
+
+## Section 3
+
+The caller MUST pass a buffer of eight bytes.
+
+## Section 4
+
+The function MUST NOT change a register.
+
+## Section 5
+
+The function MUST NOT use the stack.
+"""

@@ -20,7 +20,7 @@ use super::{
     CheckType,
 };
 use crate::{
-    annotation::{self, Annotation, AnnotationSet, AnnotationType},
+    annotation::{self, Annotation, AnnotationKind, AnnotationSet, AnnotationType},
     project::Project,
     reference::{self},
     source::SourceFile,
@@ -238,6 +238,16 @@ async fn execute_implementation_check(
     )
     .await?;
 
+    // A kind is counted as its type above. Count what each kind covers by itself as well, so
+    // that the result tells a requirement that is stated or assumed from one that is not.
+    let kinds = count_kinds(
+        project_data,
+        &spec_annotations,
+        &implemented_annotations,
+        &[AnnotationKind::Statement, AnnotationKind::Assumption],
+    )
+    .await?;
+
     let status = if mixed_implementation.is_empty()
         && incomplete_implementation.is_empty()
         && todo.is_empty()
@@ -256,6 +266,7 @@ async fn execute_implementation_check(
         incomplete_implementation,
         todo,
         not_implemented,
+        kinds,
         verbose,
     }))
 }
@@ -331,6 +342,15 @@ async fn execute_test_check(
     )
     .await?;
 
+    // a proof is counted as a test above; count what the proofs cover by themselves as well
+    let kinds = count_kinds(
+        project_data,
+        &implementation_annotations,
+        &test_annotations,
+        &[AnnotationKind::Proof],
+    )
+    .await?;
+
     let status = if incomplete_tests.is_empty() && not_tested.is_empty() {
         QueryStatus::Pass
     } else {
@@ -343,6 +363,7 @@ async fn execute_test_check(
         fully_tested,
         incomplete_tests,
         not_tested,
+        kinds,
         verbose,
     }))
 }
@@ -660,14 +681,18 @@ async fn execute_duplicates(
     // duplicate that lies outside the slice — it can never flip a verdict. So the
     // filter is applied uniformly, which is also what "only look at this slice"
     // means for a duplicate report.
-    let annotations_by_type: HashMap<AnnotationType, Vec<Arc<Annotation>>> = project_data
+    //
+    // A kind is classified by itself and not with the type that it is counted as: a `proof`
+    // and a `test` that cite one text are two kinds of evidence, and neither is redundant.
+    type Category = (AnnotationType, Option<AnnotationKind>);
+    let annotations_by_type: HashMap<Category, Vec<Arc<Annotation>>> = project_data
         .annotations
         .iter()
         .filter(|annotation| mode.in_scope(annotation))
         .fold(
             HashMap::new(),
-            |mut acc: HashMap<AnnotationType, Vec<Arc<Annotation>>>, annotation| {
-                acc.entry(annotation.anno)
+            |mut acc: HashMap<Category, Vec<Arc<Annotation>>>, annotation| {
+                acc.entry((annotation.anno, AnnotationKind::of(annotation)))
                     .or_default()
                     .push(annotation.clone());
                 acc
@@ -704,16 +729,13 @@ async fn execute_duplicates(
         .collect();
 
     let classification_results = futures::future::try_join_all(classification_futures).await?;
-    let classified_annotations_by_type: HashMap<AnnotationType, ClassifiedCoverage> =
+    let classified_annotations_by_type: HashMap<Category, ClassifiedCoverage> =
         classification_results.into_iter().collect();
 
-    let mut duplicates_by_type: HashMap<AnnotationType, Duplicates> =
-        classified_annotations_by_type
-            .into_iter()
-            .map(|(annotation_type, classified)| {
-                (annotation_type, convert_to_duplicates(classified))
-            })
-            .collect();
+    let mut duplicates_by_type: HashMap<Category, Duplicates> = classified_annotations_by_type
+        .into_iter()
+        .map(|(annotation_type, classified)| (annotation_type, convert_to_duplicates(classified)))
+        .collect();
 
     let has_duplicates = duplicates_by_type
         .iter()
@@ -726,13 +748,22 @@ async fn execute_duplicates(
     };
 
     // Build categories in a stable order
-    let category_order: &[(&str, AnnotationType)] = &[
-        ("Spec", AnnotationType::Spec),
-        ("Implementation", AnnotationType::Citation),
-        ("Test", AnnotationType::Test),
-        ("Exception", AnnotationType::Exception),
-        ("Todo", AnnotationType::Todo),
-        ("Implication", AnnotationType::Implication),
+    let category_order: &[(&str, Category)] = &[
+        ("Spec", (AnnotationType::Spec, None)),
+        ("Implementation", (AnnotationType::Citation, None)),
+        (
+            "Statement",
+            (AnnotationType::Citation, Some(AnnotationKind::Statement)),
+        ),
+        ("Test", (AnnotationType::Test, None)),
+        ("Proof", (AnnotationType::Test, Some(AnnotationKind::Proof))),
+        ("Exception", (AnnotationType::Exception, None)),
+        (
+            "Assumption",
+            (AnnotationType::Exception, Some(AnnotationKind::Assumption)),
+        ),
+        ("Todo", (AnnotationType::Todo, None)),
+        ("Implication", (AnnotationType::Implication, None)),
     ];
     let categories: Vec<(&'static str, Duplicates)> = category_order
         .iter()
@@ -751,6 +782,37 @@ async fn execute_duplicates(
         categories,
         verbose,
     }))
+}
+
+/// Counts the `annotations` that the covering annotations of each kind cover in full.
+///
+/// A kind that no covering annotation has is left out, so that a project without kinds sees
+/// what it saw before.
+async fn count_kinds(
+    project_data: &ProjectData,
+    annotations: &[Arc<Annotation>],
+    covering_annotations: &[Arc<Annotation>],
+    kinds: &[AnnotationKind],
+) -> Result<Vec<(AnnotationKind, usize)>> {
+    let mut counts = vec![];
+
+    for kind in kinds {
+        let of_kind: Vec<_> = covering_annotations
+            .iter()
+            .filter(|annotation| AnnotationKind::of(annotation) == Some(*kind))
+            .cloned()
+            .collect();
+
+        if of_kind.is_empty() {
+            continue;
+        }
+
+        let classified =
+            classify_annotation_coverage(project_data, annotations, &of_kind, &[]).await?;
+        counts.push((*kind, classified.complete_coverage.len()));
+    }
+
+    Ok(counts)
 }
 
 fn convert_to_duplicates(classified: ClassifiedCoverage) -> Duplicates {

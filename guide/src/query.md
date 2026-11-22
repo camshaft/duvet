@@ -18,9 +18,40 @@ $ duvet query -c implementation -c test
 | `test` | Do all in-scope implementation annotations have corresponding test annotations? |
 | `coverage` | Do test annotations actually execute their corresponding implementation annotations? |
 | `executed-coverage` | Same as `coverage`, but skips test annotations the supplied coverage data shows as not executed. Useful when iterating on a single test. |
-| `duplicates` | Are there annotations of the same type that redundantly cover the same specification text? |
+| `duplicates` | Are there annotations of the same type or [kind](#kinds) that redundantly cover the same specification text? |
 
 Annotations of type `citation`, `implication`, and `exception` count as implementation. `todo` annotations are tracked separately — a requirement covered only by `todo` annotations is reported as "TODO only" by the `implementation` check, not as implemented.
+
+### Kinds
+
+The checks count a [kind](./annotations.md) as the type that it refines: a `statement` is an implementation, a `proof` is a test, and an `assumption` is an exception. Where a project uses a kind, the checks also say what the annotations of that kind cover by themselves, and name the kind of an annotation that they show:
+
+```console
+$ duvet query -c implementation,test
+...
+Implementation: ✓ PASS
+
+  Total requirements: 5
+  Fully implemented: 5
+  Incomplete implementation: 0
+  Mixed implementation: 0
+  TODO: 0
+  Not implemented: 0
+  With statement: 3
+  With assumption: 1
+
+Tests: ✓ PASS
+
+  Total requirements: 5
+  Fully tested: 5
+  Incomplete tests: 0
+  Not tested: 0
+  With proof: 3
+```
+
+`With statement` and `With assumption` count the requirements that `statement` and `assumption` annotations cover in full, and `With proof` counts the implementations that `proof` annotations cover in full. To fail where a requirement lacks a kind, see [required evidence](./reports.md#required-evidence).
+
+The `duplicates` check compares a kind with itself only. A `proof` and a `test` that cite the same text are two kinds of evidence, and so are a `statement` and the code that implements it: neither is reported as a duplicate of the other. Two annotations of one kind that cite the same text are duplicates, as two annotations of one type are.
 
 Two `proof` annotations that name different [checkers](./annotations.md#proof) are independent evidence of one text, which is what [`checkers`](./reports.md#required-evidence) asks a requirement to have. The `duplicates` check does not report them as duplicates of each other. It reports two proofs that name one checker, whatever its versions, and a proof that names no checker beside any other.
 

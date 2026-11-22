@@ -457,6 +457,21 @@ Everything else stays strict,
 including two proofs that name the same checker
 and a proof that names none.
 
+### Update: a kind is compared with itself {#decision-8-update-kinds}
+
+A kind refines a type:
+a `statement` is counted as a citation,
+a `proof` as a test,
+and an `assumption` as an exception.
+Compared by type,
+a `proof` was a duplicate of a `test` that cites the same text,
+and a `statement` a duplicate of the code that implements it,
+although each pair is two kinds of evidence
+and a project may require both.
+The check now compares a kind with itself only.
+Two annotations of one kind that cite the same text
+are still duplicates.
+
 ---
 
 ## Decision 9: Quote filtering {#decision-9}

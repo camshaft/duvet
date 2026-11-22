@@ -106,18 +106,30 @@ by test annotations.
 
 ### 2.3 Duplicates (`--check duplicates`) {#check-duplicates}
 
-**Question:** Are there annotations of the same type that redundantly
-cover the same specification text?
+**Question:** Are there annotations of the same type or kind
+that redundantly cover the same specification text?
 
 For each annotation type
-(spec, citation, test, exception, todo, implication),
+(spec, citation, test, exception, todo, implication)
+and each kind
+(statement, proof, assumption),
 checks whether any annotation's quoted text is fully covered
-by another annotation of the same type
+by another annotation of the same type or kind
 targeting the same specification section.
 
-**Independent proofs:** A `proof` is a test
-whose evidence is a machine-checked proof,
-and it can name the program that checked it
+**Kinds:** A kind refines a type:
+a `statement` is counted as a citation,
+a `proof` as a test,
+and an `assumption` as an exception.
+The implementation and test checks count a kind as its type.
+The duplicates check compares a kind with itself only,
+and the annotations of a type that have no kind with each other:
+a `proof` and a `test` that cite the same text
+are two kinds of evidence,
+and so are a `statement` and the code that implements it.
+Neither is redundant.
+
+**Independent proofs:** A `proof` can name the program that checked it
 (`checker=name@version`).
 Two proofs that name different checkers
 are independent evidence of the same text —
@@ -129,9 +141,8 @@ A checker is its name,
 without the version and without regard to case.
 A proof that names a checker is compared
 with the proofs that name the same checker
-and with the annotations of its type that name none;
-every other annotation is compared
-with all annotations of its type.
+and with the proofs that name none;
+a proof that names no checker is compared with every proof.
 
 **Motivation:** Annotations accumulate.
 When engineers add annotations to satisfy implementation or test checks,
@@ -143,8 +154,8 @@ and must determine which is authoritative.
 The duplicates check enforces consolidation:
 find the one best place for each annotation.
 
-**Pass condition:** No annotation of any type is fully covered by
-another annotation of the same type,
+**Pass condition:** No annotation is fully covered by
+another annotation of the same type or kind,
 other than a proof that names a different checker.
 
 **Known limitation:** Zero duplicates is sometimes too strict.
@@ -160,11 +171,11 @@ See [Decision 8](decisions.md#decision-8) for discussion.
 
 **Result categories:**
 - Duplicates —
-  annotation A fully covers annotation B (or vice versa), same type
+  annotation A fully covers annotation B (or vice versa), same type or kind
 - Some overlap —
-  partial overlap between annotations of the same type
+  partial overlap between annotations of the same type or kind
 - Unique —
-  no overlap with any other annotation of the same type
+  no overlap with any other annotation of the same type or kind
 
 ### 2.4 Coverage (`--check coverage`) {#check-coverage}
 
@@ -375,7 +386,7 @@ This enables nuanced reporting:
   Primary = test annotations.
   Secondary = empty (not used).
 - **Duplicates check:**
-  Primary = annotations of the same type
+  Primary = annotations of the same type or kind
   (the annotations are compared against themselves,
   apart from proofs that name different checkers).
   Secondary = empty.

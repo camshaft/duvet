@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: Apache-2.0
 
 use crate::{
-    annotation::{Annotation, AnnotationSet, AnnotationType},
+    annotation::{Annotation, AnnotationKind, AnnotationSet, AnnotationType},
     comment::Pattern,
     query::coverage::ExecutionStatus,
 };
@@ -45,6 +45,8 @@ pub struct ImplementationResult {
     pub incomplete_implementation: Vec<AnnotationCoverage>,
     pub todo: Vec<AnnotationCoverage>,
     pub not_implemented: Vec<Arc<Annotation>>,
+    /// The requirements that the annotations of each kind in use cover in full
+    pub kinds: Vec<(AnnotationKind, usize)>,
     pub verbose: bool,
 }
 
@@ -55,6 +57,8 @@ pub struct TestResult {
     pub fully_tested: Vec<AnnotationCoverage>,
     pub incomplete_tests: Vec<AnnotationCoverage>,
     pub not_tested: Vec<Arc<Annotation>>,
+    /// The implementations that the annotations of each kind in use cover in full
+    pub kinds: Vec<(AnnotationKind, usize)>,
     pub verbose: bool,
 }
 
@@ -198,6 +202,9 @@ impl fmt::Display for ImplementationResult {
         writeln!(f, "  Mixed implementation: {mixed}")?;
         writeln!(f, "  TODO: {todo}")?;
         writeln!(f, "  Not implemented: {not_implemented}")?;
+        for (kind, count) in &self.kinds {
+            writeln!(f, "  With {kind}: {count}")?;
+        }
         if not_implemented > 0 {
             writeln!(f)?;
             let pattern = Pattern::default();
@@ -282,8 +289,14 @@ impl fmt::Display for ImplementationResult {
                     let mut complete = info!("Fully Implemented");
                     match coverage.covering_annotations.split_first() {
                         Some((first, rest)) => {
-                            complete = with_annotation(complete, first, "Implemented");
-                            complete = with_related_annotations(complete, rest, "Implemented");
+                            complete = with_annotation(complete, first, name(first, "Implemented"));
+                            for annotation in rest {
+                                complete = with_related_annotations(
+                                    complete,
+                                    core::slice::from_ref(annotation),
+                                    name(annotation, "Implemented"),
+                                );
+                            }
                         }
                         // A target with a whitespace-only quote is trivially "covered"
                         // with no covering annotations (see is_annotation_covered). Render
@@ -318,6 +331,9 @@ impl fmt::Display for TestResult {
         writeln!(f, "  Fully tested: {fully_tested}")?;
         writeln!(f, "  Incomplete tests: {incomplete_tests}")?;
         writeln!(f, "  Not tested: {not_tested}")?;
+        for (kind, count) in &self.kinds {
+            writeln!(f, "  With {kind}: {count}")?;
+        }
         writeln!(f)?;
 
         if not_tested > 0 {
@@ -333,7 +349,7 @@ impl fmt::Display for TestResult {
                     annotation.quote,
                 );
                 let mut missing = error!("Missing test");
-                missing = with_annotation(missing, annotation, "Implementation")
+                missing = with_annotation(missing, annotation, name(annotation, "Implementation"))
                     .with_help(missing_annotation_comment);
                 writeln!(f, "{missing:?}")?;
             }
@@ -343,7 +359,11 @@ impl fmt::Display for TestResult {
         if incomplete_tests > 0 {
             for coverage in &self.incomplete_tests {
                 let mut incomplete = error!("Incomplete test:\n {}", coverage.target.quote);
-                incomplete = with_annotation(incomplete, &coverage.target, "Implementation");
+                incomplete = with_annotation(
+                    incomplete,
+                    &coverage.target,
+                    name(&coverage.target, "Implementation"),
+                );
                 incomplete = with_related_annotations(
                     incomplete,
                     &coverage.covering_annotations,
@@ -361,8 +381,14 @@ impl fmt::Display for TestResult {
                     let mut complete = info!("Fully tested");
                     match coverage.covering_annotations.split_first() {
                         Some((first, rest)) => {
-                            complete = with_annotation(complete, first, "Test");
-                            complete = with_related_annotations(complete, rest, "Test");
+                            complete = with_annotation(complete, first, name(first, "Test"));
+                            for annotation in rest {
+                                complete = with_related_annotations(
+                                    complete,
+                                    core::slice::from_ref(annotation),
+                                    name(annotation, "Test"),
+                                );
+                            }
                         }
                         // Whitespace-only quote: trivially covered, no coverers. Render
                         // the target rather than panicking on an empty slice.
@@ -578,6 +604,16 @@ impl fmt::Display for DuplicatesResult {
         }
 
         Ok(())
+    }
+}
+
+/// The name of the kind of an annotation, or `default` where it has no kind
+fn name(annotation: &Annotation, default: &'static str) -> &'static str {
+    match AnnotationKind::of(annotation) {
+        Some(AnnotationKind::Statement) => "Statement",
+        Some(AnnotationKind::Proof) => "Proof",
+        Some(AnnotationKind::Assumption) => "Assumption",
+        None => default,
     }
 }
 

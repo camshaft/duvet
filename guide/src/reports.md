@@ -100,3 +100,19 @@ $ duvet report
 ```
 
 Without this check nothing in the report objects to a deleted `proof` while a `test` still cites the requirement: both count as a test.
+
+## LCOV
+
+`duvet report --lcov <directory>` writes one `compliance.<n>.lcov` file for each specification, for tools that read coverage in the LCOV format. A cited line of a specification has branch records (`BRDA`) in two blocks: block 0 is taken where a citation implements the line, and block 1 where a citation tests it. An `implication` and an `exception` take both. A [kind](./annotations.md) is counted in the blocks of the type that it refines.
+
+Where a specification is cited with a kind, each of its cited lines also has a branch record in the block of that kind, which is taken where a citation of the kind covers the line:
+
+| Block | Taken where the line has |
+|-------|--------------------------|
+| 0 | an implementation, an implication or an exception, of any kind |
+| 1 | a test, an implication or an exception, of any kind |
+| 2 | a `statement` |
+| 3 | a `proof` |
+| 4 | an `assumption` |
+
+A specification that is cited without kinds has the records of blocks 0 and 1 only.

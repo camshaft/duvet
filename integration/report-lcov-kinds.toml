@@ -1,0 +1,56 @@
+source = { local = true }
+# The lcov report counts a kind in the block of the type that it refines:
+# block 0 for an implementation, block 1 for a test. Each kind in use has a
+# block of its own as well: 2 for `statement`, 3 for `proof`, 4 for
+# `assumption`. A cited line has one branch record for each of those blocks,
+# with the count 1 where the citation is of the kind.
+#
+# The records of a file are in no fixed order, so the test sorts them.
+cmd = ["duvet report --lcov lcov", "sort lcov/compliance.0.lcov"]
+report_output = false
+
+[[file]]
+path = ".duvet/config.toml"
+contents = """
+'$schema' = "https://awslabs.github.io/duvet/config/v0.4.0.json"
+
+[[source]]
+pattern = "src/**/*.rs"
+
+[[specification]]
+source = "my-spec.md"
+"""
+
+[[file]]
+path = "src/lib.rs"
+contents = """
+//= my-spec.md#result
+//# The function MUST return zero.
+
+//= my-spec.md#result
+//= type=statement
+//# The function MUST return zero.
+
+//= my-spec.md#result
+//= type=proof
+//# The function MUST return zero.
+
+//= my-spec.md#assumptions
+//= type=assumption
+//= reason=The caller checks the length before it calls.
+//# The caller MUST pass a buffer of eight bytes.
+"""
+
+[[file]]
+path = "my-spec.md"
+contents = """
+# My spec
+
+## Result
+
+The function MUST return zero.
+
+## Assumptions
+
+The caller MUST pass a buffer of eight bytes.
+"""

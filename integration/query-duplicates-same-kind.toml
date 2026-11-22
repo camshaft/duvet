@@ -1,0 +1,44 @@
+source = { local = true }
+cmd = ["duvet query --check duplicates"]
+report_output = false
+
+# Two citations of one kind on one sentence are duplicates, as two citations
+# of one type are: the two proofs are reported, and the test beside them is
+# not.
+[[file]]
+path = ".duvet/config.toml"
+contents = """
+'$schema' = "https://awslabs.github.io/duvet/config/v0.4.0.json"
+
+[[source]]
+pattern = "src/**/*.rs"
+
+[[specification]]
+source = "spec.md"
+"""
+
+[[file]]
+path = "src/lib.rs"
+contents = """
+//= spec.md#section-1
+//= type=proof
+//# The function MUST return zero.
+
+//= spec.md#section-1
+//= type=proof
+//# The function MUST return zero.
+
+//= spec.md#section-1
+//= type=test
+//# The function MUST return zero.
+"""
+
+[[file]]
+path = "spec.md"
+contents = """
+# Test Specification
+
+## Section 1
+
+The function MUST return zero.
+"""

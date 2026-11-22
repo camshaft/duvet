@@ -1,0 +1,47 @@
+source = { local = true }
+cmd = ["duvet query --check duplicates"]
+report_output = false
+
+# A kind is counted as the type that it refines, and is not a duplicate of
+# it. Here code and a formal statement cite one sentence, and so do a test
+# and a proof: four citations of two types, and none of them is redundant.
+[[file]]
+path = ".duvet/config.toml"
+contents = """
+'$schema' = "https://awslabs.github.io/duvet/config/v0.4.0.json"
+
+[[source]]
+pattern = "src/**/*.rs"
+
+[[specification]]
+source = "spec.md"
+"""
+
+[[file]]
+path = "src/lib.rs"
+contents = """
+//= spec.md#section-1
+//# The function MUST return zero.
+
+//= spec.md#section-1
+//= type=statement
+//# The function MUST return zero.
+
+//= spec.md#section-1
+//= type=test
+//# The function MUST return zero.
+
+//= spec.md#section-1
+//= type=proof
+//# The function MUST return zero.
+"""
+
+[[file]]
+path = "spec.md"
+contents = """
+# Test Specification
+
+## Section 1
+
+The function MUST return zero.
+"""

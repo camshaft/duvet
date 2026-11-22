@@ -2,7 +2,11 @@
 // SPDX-License-Identifier: Apache-2.0
 
 use super::{ReportResult, TargetReport};
-use crate::{annotation::AnnotationType, target::Target, Result};
+use crate::{
+    annotation::{AnnotationKind, AnnotationType},
+    target::Target,
+    Result,
+};
 use duvet_core::path::Path;
 use std::{
     collections::HashSet,
@@ -11,6 +15,18 @@ use std::{
 
 const IMPL_BLOCK: &str = "0,0";
 const TEST_BLOCK: &str = "1,0";
+
+/// The block of the branch records of a kind.
+///
+/// A kind is counted in the block of its type, and has a block of its own as well, so that a
+/// coverage tool can tell what is stated, proved or assumed from what is not.
+fn kind_block(kind: AnnotationKind) -> &'static str {
+    match kind {
+        AnnotationKind::Statement => "2,0",
+        AnnotationKind::Proof => "3,0",
+        AnnotationKind::Assumption => "4,0",
+    }
+}
 
 macro_rules! record {
     ($block:expr, $line_hits:ident, $line:expr, $title:expr, $count:expr) => {
@@ -83,6 +99,15 @@ fn report_source<Output: Write>(
     let mut tested_lines = HashSet::new();
     let mut significant_lines = HashSet::new();
 
+    // The kinds that the specification is cited with. A specification without kinds has no
+    // record of them, so its report does not change.
+    let kinds = AnnotationKind::ALL.map(|kind| {
+        let is_kind = |reference: &crate::reference::Reference| {
+            AnnotationKind::of(&reference.annotation) == Some(kind)
+        };
+        report.references.iter().any(is_kind).then_some(kind)
+    });
+
     // record all references to specific sections
     for reference in &report.references {
         let title = if let Some(section_id) = reference.annotation.target_section() {
@@ -107,6 +132,12 @@ fn report_source<Output: Write>(
         }
 
         significant_lines.insert(line);
+
+        // each kind in use is a branch of every cited line, taken where the citation is of it
+        for kind in kinds.into_iter().flatten() {
+            let count = (AnnotationKind::of(&reference.annotation) == Some(kind)) as usize;
+            put!("BRDA:{},{},{}", line, kind_block(kind), count);
+        }
 
         match reference.annotation.anno {
             AnnotationType::Test => {

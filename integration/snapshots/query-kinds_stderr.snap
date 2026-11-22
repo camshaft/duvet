@@ -1,0 +1,183 @@
+---
+source: xtask/src/tests.rs
+expression: stderr
+---
+$ duvet query --check implementation,test --verbose
+EXIT: Some(1)
+    Starting duvet in query mode...
+  Extracting requirements
+   Extracted requirements from 1 specifications 
+    Scanning sources
+     Scanned 6 sources 
+     Parsing annotations
+      Parsed 15 annotations 
+     Loading specifications
+      Loaded 1 specifications 
+     Mapping sections
+      Mapped 5 sections 
+    Matching references
+     Matched 15 references 
+     Running implementation annotation coverage check...
+     Running test annotation coverage check...
+
+Implementation: ✓ PASS
+
+  Total requirements: 5
+  Fully implemented: 5
+  Incomplete implementation: 0
+  Mixed implementation: 0
+  TODO: 0
+  Not implemented: 0
+  With statement: 3
+  With assumption: 1
+
+  ☞ Fully Implemented
+   ╭─[src/lib.rs:1:5]
+ 1 │ ╭─▶ //= spec.md#section-1
+ 2 │ ├─▶ //# The function MUST return zero.
+   · ╰──── Implemented
+ 3 │     
+   ╰────
+
+Advice: 
+  ☞ Related context for:
+  │  Fully Implemented
+   ╭─[src/lib.rs:4:5]
+ 3 │     
+ 4 │ ╭─▶ //= spec.md#section-1
+ 5 │ │   //= type=statement
+ 6 │ ├─▶ //# The function MUST return zero.
+   · ╰──── Statement
+ 7 │     
+   ╰────
+
+  ☞ Fully Implemented
+    ╭─[src/lib.rs:16:5]
+ 15 │     
+ 16 │ ╭─▶ //= spec.md#section-2
+ 17 │ │   //= type=statement
+ 18 │ ├─▶ //# The function MUST NOT read or write memory.
+    · ╰──── Statement
+ 19 │     
+    ╰────
+
+  ☞ Fully Implemented
+    ╭─[src/lib.rs:24:5]
+ 23 │     
+ 24 │ ╭─▶ //= spec.md#section-3
+ 25 │ │   //= type=assumption
+ 26 │ │   //= reason=The caller checks the length before it calls.
+ 27 │ ├─▶ //# The caller MUST pass a buffer of eight bytes.
+    · ╰──── Assumption
+ 28 │     
+    ╰────
+
+  ☞ Fully Implemented
+    ╭─[src/lib.rs:29:5]
+ 28 │     
+ 29 │ ╭─▶ //= spec.md#section-4
+ 30 │ ├─▶ //# The function MUST NOT change a register.
+    · ╰──── Implemented
+ 31 │     
+    ╰────
+
+  ☞ Fully Implemented
+    ╭─[src/lib.rs:36:5]
+ 35 │     
+ 36 │ ╭─▶ //= spec.md#section-5
+ 37 │ │   //= type=statement
+ 38 │ ├─▶ //# The function MUST NOT use the stack.
+    · ╰──── Statement
+    ╰────
+
+
+Tests: ✗ FAIL
+
+  Total requirements: 5
+  Fully tested: 4
+  Incomplete tests: 0
+  Not tested: 1
+  With proof: 3
+
+  × Missing test
+    ╭─[src/lib.rs:36:5]
+ 35 │     
+ 36 │ ╭─▶ //= spec.md#section-5
+ 37 │ │   //= type=statement
+ 38 │ ├─▶ //# The function MUST NOT use the stack.
+    · ╰──── Statement
+    ╰────
+  help: 
+        //= spec.md#section-5
+        //= type=test
+        //# The function MUST NOT use the stack.
+        
+
+
+  ☞ Fully tested
+    ╭─[src/lib.rs:8:5]
+  7 │     
+  8 │ ╭─▶ //= spec.md#section-1
+  9 │ │   //= type=test
+ 10 │ ├─▶ //# The function MUST return zero.
+    · ╰──── Test
+ 11 │     
+    ╰────
+
+Advice: 
+  ☞ Related context for:
+  │  Fully tested
+    ╭─[src/lib.rs:12:5]
+ 11 │     
+ 12 │ ╭─▶ //= spec.md#section-1
+ 13 │ │   //= type=proof
+ 14 │ ├─▶ //# The function MUST return zero.
+    · ╰──── Proof
+ 15 │     
+    ╰────
+
+  ☞ Fully tested
+    ╭─[src/lib.rs:8:5]
+  7 │     
+  8 │ ╭─▶ //= spec.md#section-1
+  9 │ │   //= type=test
+ 10 │ ├─▶ //# The function MUST return zero.
+    · ╰──── Test
+ 11 │     
+    ╰────
+
+Advice: 
+  ☞ Related context for:
+  │  Fully tested
+    ╭─[src/lib.rs:12:5]
+ 11 │     
+ 12 │ ╭─▶ //= spec.md#section-1
+ 13 │ │   //= type=proof
+ 14 │ ├─▶ //# The function MUST return zero.
+    · ╰──── Proof
+ 15 │     
+    ╰────
+
+  ☞ Fully tested
+    ╭─[src/lib.rs:20:5]
+ 19 │     
+ 20 │ ╭─▶ //= spec.md#section-2
+ 21 │ │   //= type=proof
+ 22 │ ├─▶ //# The function MUST NOT read or write memory.
+    · ╰──── Proof
+ 23 │     
+    ╰────
+
+  ☞ Fully tested
+    ╭─[src/lib.rs:32:5]
+ 31 │     
+ 32 │ ╭─▶ //= spec.md#section-4
+ 33 │ │   //= type=test
+ 34 │ ├─▶ //# The function MUST NOT change a register.
+    · ╰──── Test
+ 35 │     
+    ╰────
+
+
+
+Overall: ✗ FAIL

@@ -19,7 +19,7 @@ EXIT: Some(1)
 
 Duplicates: ✗ FAIL
 
-  × Duplicate test annotations
+  × Duplicate proof annotations
    ╭─[src/lib.rs:1:5]
  1 │ ╭─▶ //= spec.md#section-1
  2 │ │   //= type=proof
@@ -31,7 +31,7 @@ Duplicates: ✗ FAIL
 
 Advice: 
   ☞ Related context for:
-  │  Duplicate test annotations
+  │  Duplicate proof annotations
     ╭─[src/lib.rs:6:5]
   5 │     
   6 │ ╭─▶ //= spec.md#section-1
@@ -42,7 +42,7 @@ Advice:
  10 │     
     ╰────
 
-  × Duplicate test annotations
+  × Duplicate proof annotations
     ╭─[src/lib.rs:6:5]
   5 │     
   6 │ ╭─▶ //= spec.md#section-1
@@ -55,7 +55,7 @@ Advice:
 
 Advice: 
   ☞ Related context for:
-  │  Duplicate test annotations
+  │  Duplicate proof annotations
    ╭─[src/lib.rs:1:5]
  1 │ ╭─▶ //= spec.md#section-1
  2 │ │   //= type=proof
@@ -65,7 +65,7 @@ Advice:
  5 │     
    ╰────
 
-  × Duplicate test annotations
+  × Duplicate proof annotations
     ╭─[src/lib.rs:16:5]
  15 │     
  16 │ ╭─▶ //= spec.md#section-2
@@ -78,7 +78,7 @@ Advice:
 
 Advice: 
   ☞ Related context for:
-  │  Duplicate test annotations
+  │  Duplicate proof annotations
     ╭─[src/lib.rs:21:5]
  20 │     
  21 │ ╭─▶ //= spec.md#section-2
@@ -87,7 +87,7 @@ Advice:
     · ╰──── Duplicate
     ╰────
 
-  × Duplicate test annotations
+  × Duplicate proof annotations
     ╭─[src/lib.rs:21:5]
  20 │     
  21 │ ╭─▶ //= spec.md#section-2
@@ -98,7 +98,7 @@ Advice:
 
 Advice: 
   ☞ Related context for:
-  │  Duplicate test annotations
+  │  Duplicate proof annotations
     ╭─[src/lib.rs:16:5]
  15 │     
  16 │ ╭─▶ //= spec.md#section-2
