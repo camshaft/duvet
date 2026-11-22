@@ -903,6 +903,7 @@ mod tests {
             feature: String::new(),
             tags: Default::default(),
             blob_link: None,
+            required: None,
         })
     }
 

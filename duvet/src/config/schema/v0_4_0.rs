@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: Apache-2.0
 
 use crate::{
-    annotation::AnnotationType,
+    annotation::{self, AnnotationLevel, AnnotationType},
     config,
     target::{Target, TargetPath},
 };
@@ -27,6 +27,9 @@ pub struct Schema {
 
     #[serde(default, rename = "specification")]
     pub specifications: Arc<[Specification]>,
+
+    #[serde(default)]
+    pub evidence: Arc<[Evidence]>,
 
     #[serde(rename = "$schema")]
     _schema: Option<Arc<str>>,
@@ -90,6 +93,22 @@ impl Schema {
 
             let target = Target { path, format }.into();
             specifications.push(config::Specification { target });
+        }
+
+        Ok(())
+    }
+
+    pub fn load_evidence(&self, evidence: &mut Vec<config::Evidence>, _root: &Path) -> Result {
+        for entry in self.evidence.iter() {
+            let required = annotation::Required {
+                evidence: entry.require.iter().copied().map(From::from).collect(),
+            };
+
+            evidence.push(config::Evidence::new(
+                entry.target.as_deref(),
+                entry.level.map(From::from),
+                required,
+            )?);
         }
 
         Ok(())
@@ -378,9 +397,107 @@ impl From<SpecificationFormat> for crate::specification::Format {
     }
 }
 
+/// Says which evidence the requirements of some specifications need
+#[derive(Clone, Debug, Deserialize)]
+#[serde(deny_unknown_fields)]
+#[cfg_attr(test, derive(schemars::JsonSchema))]
+pub struct Evidence {
+    /// A pattern for the path of the specifications, with an optional `#section`
+    pub target: Option<String>,
+    /// Only applies to the requirements at this level
+    pub level: Option<Level>,
+    /// The kinds of citation that have to cover each of the requirements
+    pub require: Vec<EvidenceKind>,
+}
+
+#[derive(Clone, Copy, Debug, Deserialize)]
+#[cfg_attr(test, derive(schemars::JsonSchema))]
+pub enum Level {
+    #[serde(rename = "MUST")]
+    Must,
+    #[serde(rename = "SHOULD")]
+    Should,
+    #[serde(rename = "MAY")]
+    May,
+}
+
+impl From<Level> for AnnotationLevel {
+    fn from(value: Level) -> Self {
+        match value {
+            Level::Must => Self::Must,
+            Level::Should => Self::Should,
+            Level::May => Self::May,
+        }
+    }
+}
+
+#[derive(Clone, Copy, Debug, Deserialize)]
+#[cfg_attr(test, derive(schemars::JsonSchema))]
+pub enum EvidenceKind {
+    #[serde(rename = "implementation")]
+    Implementation,
+    #[serde(rename = "statement")]
+    Statement,
+    #[serde(rename = "implication")]
+    Implication,
+    #[serde(rename = "test")]
+    Test,
+    #[serde(rename = "proof")]
+    Proof,
+    #[serde(rename = "exception")]
+    Exception,
+    #[serde(rename = "assumption")]
+    Assumption,
+}
+
+impl From<EvidenceKind> for annotation::Evidence {
+    fn from(value: EvidenceKind) -> Self {
+        match value {
+            EvidenceKind::Implementation => Self::Implementation,
+            EvidenceKind::Statement => Self::Statement,
+            EvidenceKind::Implication => Self::Implication,
+            EvidenceKind::Test => Self::Test,
+            EvidenceKind::Proof => Self::Proof,
+            EvidenceKind::Exception => Self::Exception,
+            EvidenceKind::Assumption => Self::Assumption,
+        }
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn evidence_test() {
+        let schema: Schema = serde_json::from_value(serde_json::json!({
+            "evidence": [
+                { "target": "my-spec.md", "level": "MUST", "require": ["statement", "proof"] },
+                { "require": ["assumption"] },
+            ],
+        }))
+        .unwrap();
+
+        let mut evidence = vec![];
+        schema
+            .load_evidence(&mut evidence, &Path::from("."))
+            .unwrap();
+        assert_eq!(evidence.len(), 2);
+        assert_eq!(
+            evidence[0].to_string(),
+            "each MUST requirement of \"my-spec.md\""
+        );
+        assert_eq!(evidence[1].to_string(), "each requirement");
+    }
+
+    #[test]
+    fn evidence_unknown_kind_test() {
+        let error = serde_json::from_value::<Schema>(serde_json::json!({
+            "evidence": [{ "require": ["prove"] }],
+        }))
+        .unwrap_err();
+        assert!(error.to_string().contains("unknown variant"), "{error}");
+    }
 
     #[test]
     fn schema_test() {

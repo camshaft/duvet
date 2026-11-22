@@ -22,6 +22,7 @@ expression: "parse(\"//@=,//@#\",\nr#\"\n    //@= https://example.com/spec.txt\n
             feature: "cool-things",
             tags: {},
             blob_link: None,
+            required: None,
         },
     },
     [],

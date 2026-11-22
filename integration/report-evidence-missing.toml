@@ -1,0 +1,98 @@
+source = { local = true }
+# Every MUST of the specification needs a `statement` and a `proof`, and the
+# requirements of its `assumptions` section need an `assumption`. The report
+# names each requirement that lacks one of them:
+#
+# * `result`: a test cites the requirement and no proof does. The requirement
+#   counts as tested, so nothing else in the report objects.
+# * `memory`: the proof cites only part of the requirement.
+# * `registers`: nothing cites the requirement.
+# * `stack`: two proofs cite the two halves of the requirement, and neither
+#   cites the space between them, which is part of its text.
+# * `assumptions`: the requirement is cited as an `exception`, which is not an
+#   `assumption`.
+cmd = ["duvet report"]
+
+[[file]]
+path = ".duvet/config.toml"
+contents = """
+'$schema' = "https://awslabs.github.io/duvet/config/v0.4.0.json"
+
+[[source]]
+pattern = "src/**/*.rs"
+
+[[specification]]
+source = "my-spec.md"
+
+[[evidence]]
+target = "my-spec.md"
+level = "MUST"
+require = ["statement", "proof"]
+
+[[evidence]]
+target = "my-spec.md#assumptions"
+require = ["assumption"]
+"""
+
+[[file]]
+path = "src/lib.rs"
+contents = """
+//= my-spec.md#result
+//= type=statement
+//# The function MUST return zero.
+
+//= my-spec.md#result
+//= type=test
+//# The function MUST return zero.
+
+//= my-spec.md#memory
+//= type=statement
+//# The function MUST NOT read or write memory.
+
+//= my-spec.md#memory
+//= type=proof
+//# The function MUST NOT read
+
+//= my-spec.md#stack
+//= type=statement
+//# The function MUST NOT use more than one page of stack.
+
+//= my-spec.md#stack
+//= type=proof
+//# The function MUST NOT use
+
+//= my-spec.md#stack
+//= type=proof
+//# more than one page of stack.
+
+//= my-spec.md#assumptions
+//= type=exception
+//= reason=The caller checks the length before it calls.
+//# The caller MUST pass a buffer of eight bytes.
+"""
+
+[[file]]
+path = "my-spec.md"
+contents = """
+# My spec
+
+## Result
+
+The function MUST return zero.
+
+## Memory
+
+The function MUST NOT read or write memory.
+
+## Registers
+
+The function MUST NOT change a register.
+
+## Stack
+
+The function MUST NOT use more than one page of stack.
+
+## Assumptions
+
+The caller MUST pass a buffer of eight bytes.
+"""

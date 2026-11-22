@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: Apache-2.0
 
 use crate::{
-    annotation::{Annotation, AnnotationLevel, AnnotationSet, AnnotationType},
+    annotation::{Annotation, AnnotationLevel, AnnotationSet, AnnotationType, Required},
     specification::Format,
     Error, Result,
 };
@@ -121,6 +121,8 @@ struct Spec {
     level: Option<Spanned<String>>,
     format: Option<Spanned<String>>,
     quote: Spanned<String>,
+    /// The kinds of citation that have to cover the requirement
+    require: Option<Vec<Spanned<String>>>,
 }
 
 impl Spec {
@@ -161,6 +163,22 @@ impl Spec {
             Format::Auto
         };
 
+        let required = if let Some(values) = self.require {
+            let mut required = Required::default();
+            for value in values {
+                let evidence = value.as_ref().parse().map_err(|err| {
+                    source
+                        .substr_range(value.span())
+                        .unwrap()
+                        .error(err, "defined here")
+                })?;
+                required.evidence.insert(evidence);
+            }
+            Some(required)
+        } else {
+            None
+        };
+
         let anno_line = original_text.line_range().start;
 
         Ok(Annotation {
@@ -180,6 +198,7 @@ impl Spec {
             level,
             format,
             blob_link: None,
+            required,
         })
     }
 }
@@ -227,6 +246,7 @@ impl Exception {
             level: AnnotationLevel::Auto,
             format: Format::Auto,
             blob_link: None,
+            required: None,
         })
     }
 }
@@ -336,6 +356,7 @@ impl Implementation {
             level: AnnotationLevel::Auto,
             format: Format::Auto,
             blob_link: None,
+            required: None,
         })
     }
 }
@@ -391,6 +412,7 @@ impl Todo {
             level: AnnotationLevel::Auto,
             format: Format::Auto,
             blob_link: None,
+            required: None,
         })
     }
 }
@@ -578,5 +600,53 @@ quote = "Here is my citation"
         assert!(annotations.is_empty());
         assert_eq!(errors.len(), 1, "{errors:?}");
         assert!(errors[0].contains("[artifact]"), "{errors:?}");
+    }
+
+    #[tokio::test]
+    async fn spec_require() {
+        let toml = r#"
+target = "https://example.com/spec.txt"
+
+[[spec]]
+level = "MUST"
+quote = "Here is a requirement"
+require = ["statement", "proof"]
+
+[[spec]]
+quote = "Here is another"
+require = []
+
+[[spec]]
+quote = "Here is a third"
+"#;
+        let (annotations, errors) = load_beside_artifact("require", toml).await;
+        assert!(errors.is_empty(), "{errors:?}");
+        assert_eq!(annotations.len(), 3);
+        for annotation in annotations.iter() {
+            let required = annotation.required.as_ref().map(|required| {
+                let evidence = required.evidence.iter();
+                evidence.map(|evidence| evidence.name()).collect::<Vec<_>>()
+            });
+            match annotation.quote.as_str() {
+                "Here is a requirement" => assert_eq!(required, Some(vec!["statement", "proof"])),
+                "Here is another" => assert_eq!(required, Some(vec![])),
+                _ => assert_eq!(required, None),
+            }
+        }
+    }
+
+    #[tokio::test]
+    async fn spec_require_invalid() {
+        let toml = r#"
+target = "https://example.com/spec.txt"
+
+[[spec]]
+quote = "Here is a requirement"
+require = ["prove"]
+"#;
+        let (annotations, errors) = load_beside_artifact("require-invalid", toml).await;
+        assert!(annotations.is_empty());
+        assert_eq!(errors.len(), 1, "{errors:?}");
+        assert!(errors[0].contains("Invalid evidence"), "{errors:?}");
     }
 }

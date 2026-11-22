@@ -15,6 +15,7 @@ use std::{collections::BTreeMap, sync::Arc};
 
 pub(crate) mod canonical;
 mod ci;
+pub(crate) mod evidence;
 mod html;
 mod json;
 pub(crate) mod json_v1;
@@ -223,6 +224,10 @@ impl Report {
         if ci && snapshot_path.is_none() {
             ci::report(&report)?;
         }
+
+        // the reports say what each requirement has; fail where one lacks what it needs
+        let rules = config.map_or(&[][..], |config| &config.evidence[..]);
+        evidence::report(&report, rules)?;
 
         Ok(())
     }

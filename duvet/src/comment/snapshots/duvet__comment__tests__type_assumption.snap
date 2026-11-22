@@ -23,6 +23,7 @@ expression: "parse(\"//@=,//@#\",\nr#\"\n    //@= https://example.com/spec.txt\n
                 "assumption",
             },
             blob_link: None,
+            required: None,
         },
     },
     [],

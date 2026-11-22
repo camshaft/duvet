@@ -1,0 +1,68 @@
+source = { local = true }
+# The requirement files of a `[[specification]]` are extracted each time the
+# report runs, which writes them again. What a requirement asks for with
+# `require` is added to such a file by hand, and is kept:
+#
+# * `result`: the requirement asks for a `proof` and has a `test`, where the
+#   configuration asks for a `test`.
+# * `memory`: the requirement says nothing, so the configuration applies.
+cmd = ["duvet report"]
+
+[[file]]
+path = ".duvet/config.toml"
+contents = """
+'$schema' = "https://awslabs.github.io/duvet/config/v0.4.0.json"
+
+[[source]]
+pattern = "src/**/*.rs"
+
+[[specification]]
+source = "my-spec.md"
+
+[[evidence]]
+require = ["test"]
+"""
+
+[[file]]
+path = ".duvet/requirements/my-spec/result.toml"
+contents = """
+target = "my-spec.md#result"
+
+# Result
+#
+# The function MUST return zero.
+
+[[spec]]
+level = "MUST"
+quote = '''
+The function MUST return zero.
+'''
+
+require = ["proof"]
+"""
+
+[[file]]
+path = "src/lib.rs"
+contents = """
+//= my-spec.md#result
+//= type=test
+//# The function MUST return zero.
+
+//= my-spec.md#memory
+//= type=test
+//# The function MUST NOT read or write memory.
+"""
+
+[[file]]
+path = "my-spec.md"
+contents = """
+# My spec
+
+## Result
+
+The function MUST return zero.
+
+## Memory
+
+The function MUST NOT read or write memory.
+"""

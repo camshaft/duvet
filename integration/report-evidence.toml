@@ -1,0 +1,63 @@
+source = { local = true }
+# Each `[[evidence]]` entry says which kinds of citation a requirement needs.
+# Every MUST of the specification needs a `statement` and a `proof`, and the
+# requirements of its `assumptions` section need an `assumption` instead: the
+# last entry that matches a requirement applies. Every requirement has what it
+# needs, so the report passes.
+cmd = ["duvet report"]
+
+[[file]]
+path = ".duvet/config.toml"
+contents = """
+'$schema' = "https://awslabs.github.io/duvet/config/v0.4.0.json"
+
+[[source]]
+pattern = "src/**/*.rs"
+
+[[specification]]
+source = "my-spec.md"
+
+[[evidence]]
+target = "my-spec.md"
+level = "MUST"
+require = ["statement", "proof"]
+
+[[evidence]]
+target = "my-spec.md#assumptions"
+require = ["assumption"]
+"""
+
+[[file]]
+path = "src/lib.rs"
+contents = """
+//= my-spec.md#result
+//= type=statement
+//# The function MUST return zero.
+
+//= my-spec.md#result
+//= type=proof
+//# The function MUST return zero.
+
+//= my-spec.md#result
+//= type=test
+//# The function MUST return zero.
+
+//= my-spec.md#assumptions
+//= type=assumption
+//= reason=The caller checks the length before it calls.
+//# The caller MUST pass a buffer of eight bytes.
+"""
+
+[[file]]
+path = "my-spec.md"
+contents = """
+# My spec
+
+## Result
+
+The function MUST return zero.
+
+## Assumptions
+
+The caller MUST pass a buffer of eight bytes.
+"""

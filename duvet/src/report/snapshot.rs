@@ -3,7 +3,7 @@
 
 use super::{Reference, ReportResult, TargetReport};
 use crate::{
-    annotation::{AnnotationKind, AnnotationLevel, AnnotationType},
+    annotation::{AnnotationLevel, AnnotationType, Evidence},
     specification::Line,
     target::Target,
     Result,
@@ -304,25 +304,20 @@ impl RefStatus {
 
     fn on_anno(&mut self, r: &Reference) {
         self.level = self.level.max(r.annotation.level);
-        match r.annotation.anno {
-            AnnotationType::Spec => {
-                // implied by the level
+        match Evidence::of(&r.annotation) {
+            Some(Evidence::Implementation) => self.implementation = true,
+            Some(Evidence::Statement) => self.statement = true,
+            Some(Evidence::Implication) => self.implication = true,
+            Some(Evidence::Test) => self.test = true,
+            Some(Evidence::Proof) => self.proof = true,
+            Some(Evidence::Exception) => self.exception = true,
+            Some(Evidence::Assumption) => self.assumption = true,
+            None => {
+                // a requirement is implied by the level
+                if r.annotation.anno == AnnotationType::Todo {
+                    self.todo = true;
+                }
             }
-            // a kind is named instead of the type that it is counted as
-            AnnotationType::Citation => match AnnotationKind::of(&r.annotation) {
-                Some(AnnotationKind::Statement) => self.statement = true,
-                _ => self.implementation = true,
-            },
-            AnnotationType::Implication => self.implication = true,
-            AnnotationType::Test => match AnnotationKind::of(&r.annotation) {
-                Some(AnnotationKind::Proof) => self.proof = true,
-                _ => self.test = true,
-            },
-            AnnotationType::Exception => match AnnotationKind::of(&r.annotation) {
-                Some(AnnotationKind::Assumption) => self.assumption = true,
-                _ => self.exception = true,
-            },
-            AnnotationType::Todo => self.todo = true,
         }
     }
 }

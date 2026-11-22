@@ -1,0 +1,10 @@
+---
+source: xtask/src/tests.rs
+expression: snapshot
+---
+SPECIFICATION: [My spec](my-spec.md)
+  SECTION: [Result](#result)
+    TEXT[!MUST,statement,test,proof]: The function MUST return zero.
+
+  SECTION: [Assumptions](#assumptions)
+    TEXT[!MUST,assumption]: The caller MUST pass a buffer of eight bytes.

@@ -10,6 +10,12 @@
         "null"
       ]
     },
+    "evidence": {
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/Evidence"
+      }
+    },
     "report": {
       "$ref": "#/$defs/Report"
     },
@@ -59,6 +65,53 @@
         "implication"
       ]
     },
+    "Evidence": {
+      "description": "Says which evidence the requirements of some specifications need",
+      "type": "object",
+      "properties": {
+        "level": {
+          "description": "Only applies to the requirements at this level",
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Level"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "require": {
+          "description": "The kinds of citation that have to cover each of the requirements",
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/EvidenceKind"
+          }
+        },
+        "target": {
+          "description": "A pattern for the path of the specifications, with an optional `#section`",
+          "type": [
+            "string",
+            "null"
+          ]
+        }
+      },
+      "additionalProperties": false,
+      "required": [
+        "require"
+      ]
+    },
+    "EvidenceKind": {
+      "type": "string",
+      "enum": [
+        "implementation",
+        "statement",
+        "implication",
+        "test",
+        "proof",
+        "exception",
+        "assumption"
+      ]
+    },
     "HtmlReport": {
       "type": "object",
       "properties": {
@@ -106,6 +159,14 @@
         }
       },
       "additionalProperties": false
+    },
+    "Level": {
+      "type": "string",
+      "enum": [
+        "MUST",
+        "SHOULD",
+        "MAY"
+      ]
     },
     "Report": {
       "type": "object",

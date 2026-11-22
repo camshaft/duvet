@@ -1,0 +1,54 @@
+source = { local = true }
+# The requirement files of a `[[specification]]` are extracted each time the
+# report runs, which writes them again. The entry of a requirement that the
+# specification no longer has would be dropped, and with it what the entry
+# asks for with `require`. The report fails instead: the specification says
+# `one` where the entry says `zero`.
+cmd = ["duvet report"]
+
+[[file]]
+path = ".duvet/config.toml"
+contents = """
+'$schema' = "https://awslabs.github.io/duvet/config/v0.4.0.json"
+
+[[source]]
+pattern = "src/**/*.rs"
+
+[[specification]]
+source = "my-spec.md"
+"""
+
+[[file]]
+path = ".duvet/requirements/my-spec/result.toml"
+contents = """
+target = "my-spec.md#result"
+
+# Result
+#
+# The function MUST return zero.
+
+[[spec]]
+level = "MUST"
+quote = '''
+The function MUST return zero.
+'''
+require = ["proof"]
+"""
+
+[[file]]
+path = "src/lib.rs"
+contents = """
+//= my-spec.md#result
+//= type=proof
+//# The function MUST return one.
+"""
+
+[[file]]
+path = "my-spec.md"
+contents = """
+# My spec
+
+## Result
+
+The function MUST return one.
+"""

@@ -50,6 +50,12 @@ impl Schema {
         }
     }
 
+    pub fn load_evidence(&self, evidence: &mut Vec<config::Evidence>, root: &Path) -> Result {
+        match self {
+            Schema::V1_0_0(schema) => schema.load_evidence(evidence, root),
+        }
+    }
+
     pub fn download_path(&self, config: &Path, root: &Path) -> Path {
         match self {
             Schema::V1_0_0(schema) => schema.download_path(config, root),

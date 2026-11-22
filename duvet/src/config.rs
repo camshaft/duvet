@@ -12,6 +12,7 @@ pub struct Config {
     pub sources: Vec<Source>,
     pub requirements: Vec<Requirement>,
     pub specifications: Vec<Specification>,
+    pub evidence: Vec<Evidence>,
     pub report: Report,
     pub requirements_path: Path,
     pub download_path: Path,
@@ -105,6 +106,9 @@ pub struct Specification {
     pub target: Arc<crate::target::Target>,
 }
 
+/// Says which evidence the requirements of some specifications need
+pub type Evidence = crate::report::evidence::Rule;
+
 pub async fn load(path: Path, root: Path) -> Result<Arc<Config>> {
     let file = vfs::read_string(path.clone()).await?;
     let schema: Arc<schema::Schema> = file.as_toml().await?;
@@ -112,10 +116,12 @@ pub async fn load(path: Path, root: Path) -> Result<Arc<Config>> {
     let mut sources = vec![];
     let mut requirements = vec![];
     let mut specifications = vec![];
+    let mut evidence = vec![];
 
     schema.load_sources(&mut sources, &root)?;
     schema.load_requirements(&mut requirements, &root)?;
     schema.load_specifications(&mut specifications, &root)?;
+    schema.load_evidence(&mut evidence, &root)?;
 
     let requirements_path = schema.requirements_path(&path, &root);
     let download_path = schema.download_path(&path, &root);
@@ -125,6 +131,7 @@ pub async fn load(path: Path, root: Path) -> Result<Arc<Config>> {
         sources,
         requirements,
         specifications,
+        evidence,
         requirements_path,
         download_path,
         report,

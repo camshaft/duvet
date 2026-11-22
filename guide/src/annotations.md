@@ -149,6 +149,18 @@ It's really important that implementations validate untrusted input.
 '''
 ```
 
+A requirement in `toml` can say which kinds of citation it needs, with `require`. The report then fails unless each of them covers the whole text of the requirement, see [required evidence](./reports.md#required-evidence):
+
+```toml
+[[spec]]
+target = "my-spec.md#section"
+level = "MUST"
+quote = '''
+It's really important that implementations validate untrusted input.
+'''
+require = ["statement", "proof"]
+```
+
 ## Citing for a file that cannot hold comments
 
 Some of what implements a requirement cannot hold a comment: an object file, a binary, a generated table. A `toml` file beside it can cite for it. The `[artifact]` table names the file, by its path relative to the `toml` file, and the SHA-256 digest of the bytes that the citations were made for. Each `[[implementation]]` entry is a citation that those bytes implement the quote, with an optional `reason`:

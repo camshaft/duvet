@@ -1,0 +1,52 @@
+source = { local = true }
+# An `[[evidence]]` entry whose `target` matches no requirement is an error: a
+# misspelled pattern would hold nothing to anything, and nothing would say so.
+# The second entry names the section `assumption`, and the specification has
+# `assumptions`. Every requirement has what the first entry asks for.
+cmd = ["duvet report"]
+
+[[file]]
+path = ".duvet/config.toml"
+contents = """
+'$schema' = "https://awslabs.github.io/duvet/config/v0.4.0.json"
+
+[[source]]
+pattern = "src/**/*.rs"
+
+[[specification]]
+source = "my-spec.md"
+
+[[evidence]]
+target = "my-spec.md"
+level = "MUST"
+require = ["implementation"]
+
+[[evidence]]
+target = "my-spec.md#assumption"
+level = "MUST"
+require = ["assumption"]
+"""
+
+[[file]]
+path = "src/lib.rs"
+contents = """
+//= my-spec.md#result
+//# The function MUST return zero.
+
+//= my-spec.md#assumptions
+//# The caller MUST pass a buffer of eight bytes.
+"""
+
+[[file]]
+path = "my-spec.md"
+contents = """
+# My spec
+
+## Result
+
+The function MUST return zero.
+
+## Assumptions
+
+The caller MUST pass a buffer of eight bytes.
+"""

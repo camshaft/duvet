@@ -1,0 +1,97 @@
+---
+source: xtask/src/tests.rs
+expression: stderr
+---
+$ duvet report
+EXIT: Some(1)
+  Extracting requirements
+   Extracted requirements from 1 specifications 
+    Scanning sources
+     Scanned 6 sources 
+     Parsing annotations
+      Parsed 13 annotations 
+     Loading specifications
+      Loaded 1 specifications 
+     Mapping sections
+      Mapped 5 sections 
+    Matching references
+     Matched 13 references 
+     Sorting references
+      Sorted 13 references 
+     Writing .duvet/reports/report.html
+       Wrote .duvet/reports/report.html 
+     Writing duvet_report.json
+       Wrote duvet_report.json 
+     Writing duvet_report_v2.json
+       Wrote duvet_report_v2.json 
+     Writing duvet_report.html
+       Wrote duvet_report.html 
+     Writing duvet_snapshot.txt
+       Wrote duvet_snapshot.txt 
+    Checking evidence
+  × missing `assumption` in section "assumptions"
+  │ of my-spec.md
+    ╭─[.duvet/requirements/my-spec/assumptions.toml:9:9]
+  8 │     level = "MUST"
+  9 │ ╭─▶ quote = '''
+ 10 │ │   The caller MUST pass a buffer of eight bytes.
+ 11 │ ├─▶ '''
+    · ╰──── has `exception`
+ 12 │     
+    ╰────
+  help: required by `[[evidence]]` for each requirement
+        of "my-spec.md#assumptions"
+
+  × partial `proof` in section "memory"
+  │ of my-spec.md
+    ╭─[.duvet/requirements/my-spec/memory.toml:9:9]
+  8 │     level = "MUST"
+  9 │ ╭─▶ quote = '''
+ 10 │ │   The function MUST NOT read or write memory.
+ 11 │ ├─▶ '''
+    · ╰──── no `proof` covers " or write memory."
+ 12 │     
+    ╰────
+  help: required by `[[evidence]]` for each MUST requirement
+        of "my-spec.md"
+
+  × missing `statement` and `proof` in section "registers"
+  │ of my-spec.md
+    ╭─[.duvet/requirements/my-spec/registers.toml:9:9]
+  8 │     level = "MUST"
+  9 │ ╭─▶ quote = '''
+ 10 │ │   The function MUST NOT change a register.
+ 11 │ ├─▶ '''
+    · ╰──── has no citation
+ 12 │     
+    ╰────
+  help: required by `[[evidence]]` for each MUST requirement
+        of "my-spec.md"
+
+  × missing `proof` in section "result"
+  │ of my-spec.md
+    ╭─[.duvet/requirements/my-spec/result.toml:9:9]
+  8 │     level = "MUST"
+  9 │ ╭─▶ quote = '''
+ 10 │ │   The function MUST return zero.
+ 11 │ ├─▶ '''
+    · ╰──── has `statement` and `test`
+ 12 │     
+    ╰────
+  help: required by `[[evidence]]` for each MUST requirement
+        of "my-spec.md"
+
+  × partial `proof` in section "stack"
+  │ of my-spec.md
+    ╭─[.duvet/requirements/my-spec/stack.toml:9:9]
+  8 │     level = "MUST"
+  9 │ ╭─▶ quote = '''
+ 10 │ │   The function MUST NOT use more than one page of stack.
+ 11 │ ├─▶ '''
+    · ╰──── no `proof` covers " ", the white space between two citations
+ 12 │     
+    ╰────
+  help: required by `[[evidence]]` for each MUST requirement
+        of "my-spec.md"
+
+  × encountered 5 errors while checking evidence

@@ -37,6 +37,13 @@ source = "my-specification.md" # Sets the local path to a specification
 [[requirement]]
 pattern = ".duvet/implications/**/*.toml"
 
+# Says which kinds of citation a requirement needs. The report fails where a
+# requirement lacks one of them.
+[[evidence]]
+target = "my-specification.md"   # Sets the specifications that the entry applies to
+level = "MUST"                   # Only applies to the requirements at this level
+require = ["statement", "proof"] # Lists the kinds of citation that each one needs
+
 [report.html]
 enabled = true                                           # Enables the HTML report
 path = ".duvet/reports/report.html"                      # Sets the path to the report output

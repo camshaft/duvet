@@ -13,9 +13,11 @@ use crate::{
 };
 use clap::Parser;
 use core::fmt;
-use duvet_core::{diagnostic::IntoDiagnostic, error, path::Path, progress};
+use duvet_core::{diagnostic::IntoDiagnostic, error, file::SourceFile, path::Path, progress};
 use lazy_static::lazy_static;
 use regex::{Regex, RegexSet};
+use serde::{de::IgnoredAny, Deserialize};
+use serde_spanned::Spanned;
 use std::{
     collections::{hash_map::Entry, HashMap},
     fs::OpenOptions,
@@ -161,6 +163,12 @@ impl Extraction<'_> {
             let _ = std::fs::create_dir_all(&out);
             out.push(format!("{}.{}", section.id, self.extension));
 
+            // the file is written again: read what its requirements say that they need first
+            let kept = match self.extension {
+                "toml" => Kept::load(&out, features).await?,
+                _ => Kept::default(),
+            };
+
             let file = OpenOptions::new()
                 .write(true)
                 .create(true)
@@ -172,7 +180,7 @@ impl Extraction<'_> {
 
             match self.extension {
                 "rs" => write_rust(&mut file, target, section, features)?,
-                "toml" => write_toml(&mut file, target, section, features)?,
+                "toml" => write_toml(&mut file, target, section, features, &kept)?,
                 ext => return Err(error!("unsupported extraction type: {ext:?}")),
             }
         }
@@ -281,6 +289,115 @@ impl fmt::Debug for Feature<'_> {
             .field("level", &self.level)
             .field("quote", &self.quote)
             .finish()
+    }
+}
+
+impl Feature<'_> {
+    /// The text of the requirement, as two requirements of a section are told apart
+    fn normalized_quote(&self) -> String {
+        whitespace::normalize(&self.quote.join("\n"))
+    }
+}
+
+/// What the requirements of an extracted file say that they need.
+///
+/// Extraction writes a requirement file again each time it runs, and the `require` of a
+/// `[[spec]]` entry is written by hand. It is carried over to the requirement that has the same
+/// text. An entry whose text is no longer a requirement of the section has nowhere to go:
+/// that is an error, since writing the file would erase what the entry asks for.
+#[derive(Debug, Default)]
+struct Kept {
+    /// The fields of each requirement as they are written, by the text of the requirement
+    fields: HashMap<String, Vec<(&'static str, String)>>,
+}
+
+impl Kept {
+    async fn load(path: &std::path::Path, features: &[Feature<'_>]) -> Result<Self> {
+        // a file that is missing, or that is not a requirement file, has nothing to keep
+        let Ok(contents) = std::fs::read_to_string(path) else {
+            return Ok(Self::default());
+        };
+        let Ok(file) = SourceFile::new(path, contents) else {
+            return Ok(Self::default());
+        };
+
+        Self::parse(&file, features).await
+    }
+
+    async fn parse(file: &SourceFile, features: &[Feature<'_>]) -> Result<Self> {
+        let Ok(extracted) = file.as_toml::<Extracted>().await else {
+            return Ok(Self::default());
+        };
+
+        let mut kept = Self::default();
+        let mut errors = vec![];
+
+        for spec in extracted.specs.iter() {
+            let fields = spec.fields(file);
+            if fields.is_empty() {
+                continue;
+            }
+
+            let quote = whitespace::normalize(spec.quote.as_ref());
+            if !features
+                .iter()
+                .any(|feature| feature.normalized_quote() == quote)
+            {
+                let names: Vec<_> = fields.iter().map(|(name, _)| format!("`{name}`")).collect();
+                let error = error!(
+                    "extracting the requirements again would erase {}",
+                    names.join(" and ")
+                )
+                .with_source_slice(
+                    file.substr_range(spec.quote.span()).unwrap(),
+                    "the section no longer has a requirement with this text",
+                )
+                .with_help("remove the entry, or quote the text that the section has now");
+                errors.push(error);
+                continue;
+            }
+
+            kept.fields.insert(quote, fields);
+        }
+
+        if !errors.is_empty() {
+            return Err(errors.into());
+        }
+
+        Ok(kept)
+    }
+
+    /// The fields that are kept for a requirement, each with its value as it was written
+    fn fields(&self, feature: &Feature<'_>) -> &[(&'static str, String)] {
+        self.fields
+            .get(&feature.normalized_quote())
+            .map_or(&[], |fields| &fields[..])
+    }
+}
+
+/// A requirement file as extraction wrote it, with what was added to it by hand
+#[derive(Deserialize)]
+struct Extracted {
+    #[serde(alias = "spec", default)]
+    specs: Vec<ExtractedSpec>,
+}
+
+#[derive(Deserialize)]
+struct ExtractedSpec {
+    quote: Spanned<String>,
+    require: Option<Spanned<IgnoredAny>>,
+}
+
+impl ExtractedSpec {
+    /// The fields that extraction does not write, each with its value as it is written
+    fn fields(&self, file: &SourceFile) -> Vec<(&'static str, String)> {
+        [("require", &self.require)]
+            .into_iter()
+            .filter_map(|(name, value)| {
+                let value = file.get(value.as_ref()?.span())?;
+                Some((name, value.to_string()))
+            })
+            .collect()
     }
 }
 
@@ -468,6 +585,7 @@ fn write_toml<W: std::io::Write>(
     target: &TargetPath,
     section: &Section,
     features: &[Feature],
+    kept: &Kept,
 ) -> Result {
     writeln!(w, "target = \"{}#{}\"", target, section.id)?;
     writeln!(w)?;
@@ -488,6 +606,9 @@ fn write_toml<W: std::io::Write>(
             writeln!(w, "{line}")?;
         }
         writeln!(w, "'''")?;
+        for (name, value) in kept.fields(feature) {
+            writeln!(w, "{name} = {value}")?;
+        }
         writeln!(w)?;
     }
 

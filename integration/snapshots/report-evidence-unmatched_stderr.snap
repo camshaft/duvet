@@ -1,0 +1,35 @@
+---
+source: xtask/src/tests.rs
+expression: stderr
+---
+$ duvet report
+EXIT: Some(1)
+  Extracting requirements
+   Extracted requirements from 1 specifications 
+    Scanning sources
+     Scanned 3 sources 
+     Parsing annotations
+      Parsed 4 annotations 
+     Loading specifications
+      Loaded 1 specifications 
+     Mapping sections
+      Mapped 2 sections 
+    Matching references
+     Matched 4 references 
+     Sorting references
+      Sorted 4 references 
+     Writing .duvet/reports/report.html
+       Wrote .duvet/reports/report.html 
+     Writing duvet_report.json
+       Wrote duvet_report.json 
+     Writing duvet_report_v2.json
+       Wrote duvet_report_v2.json 
+     Writing duvet_report.html
+       Wrote duvet_report.html 
+     Writing duvet_snapshot.txt
+       Wrote duvet_snapshot.txt 
+    Checking evidence
+  × `[[evidence]]` matches no requirement
+  │ target = "my-spec.md#assumption", level = "MUST"
+
+  × encountered 1 errors while checking evidence

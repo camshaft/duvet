@@ -1,0 +1,55 @@
+---
+source: xtask/src/tests.rs
+expression: stderr
+---
+$ duvet report
+EXIT: Some(1)
+  Extracting requirements
+   Extracted no requirements - config does not include any specifications 
+    Scanning sources
+     Scanned 2 sources 
+     Parsing annotations
+      Parsed 7 annotations 
+     Loading specifications
+      Loaded 1 specifications 
+     Mapping sections
+      Mapped 3 sections 
+    Matching references
+     Matched 7 references 
+     Sorting references
+      Sorted 7 references 
+     Writing .duvet/reports/report.html
+       Wrote .duvet/reports/report.html 
+     Writing duvet_report.json
+       Wrote duvet_report.json 
+     Writing duvet_report_v2.json
+       Wrote duvet_report_v2.json 
+     Writing duvet_report.html
+       Wrote duvet_report.html 
+     Writing duvet_snapshot.txt
+       Wrote duvet_snapshot.txt 
+    Checking evidence
+  × missing `proof` in section "result"
+  │ of my-spec.md
+   ╭─[.duvet/requirements/my-spec.toml:4:9]
+ 3 │     level = "MUST"
+ 4 │ ╭─▶ quote = '''
+ 5 │ │   The function MUST return zero.
+ 6 │ ├─▶ '''
+   · ╰──── has `implementation` and `test`
+ 7 │     require = ["implementation", "proof"]
+   ╰────
+  help: required by the `require` of the requirement
+
+  × missing `proof` in section "registers"
+  │ of my-spec.md
+    ╭─[.duvet/requirements/my-spec.toml:20:9]
+ 19 │     level = "MUST"
+ 20 │ ╭─▶ quote = '''
+ 21 │ │   The function MUST NOT change a register.
+ 22 │ ├─▶ '''
+    · ╰──── has `implementation`
+    ╰────
+  help: required by `[[evidence]]` for each requirement
+
+  × encountered 2 errors while checking evidence

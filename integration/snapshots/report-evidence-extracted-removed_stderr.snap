@@ -1,0 +1,20 @@
+---
+source: xtask/src/tests.rs
+expression: stderr
+---
+$ duvet report
+EXIT: Some(1)
+  Extracting requirements
+  ×   × extracting the requirements again would erase `require`
+  │     ╭─[.duvet/requirements/my-spec/result.toml:9:9]
+  │   8 │     level = "MUST"
+  │   9 │ ╭─▶ quote = '''
+  │  10 │ │   The function MUST return zero.
+  │  11 │ ├─▶ '''
+  │     · ╰──── the section no longer has a requirement with this text
+  │  12 │     require = ["proof"]
+  │     ╰────
+  │   help: remove the entry, or quote the text that the section has now
+  │ 
+  │ 
+  ╰─▶ encountered 1 errors

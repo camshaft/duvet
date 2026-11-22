@@ -1,0 +1,83 @@
+source = { local = true }
+# A requirement can say what it needs in its requirement file, with `require`.
+# That comes before the `[[evidence]]` entries of the configuration:
+#
+# * `result`: the requirement needs a `proof` and has a `test`.
+# * `memory`: the requirement needs nothing (`require = []`), where the
+#   configuration asks for a `proof`.
+# * `registers`: the requirement says nothing, so the configuration applies.
+cmd = ["duvet report"]
+
+[[file]]
+path = ".duvet/config.toml"
+contents = """
+'$schema' = "https://awslabs.github.io/duvet/config/v0.4.0.json"
+
+[[source]]
+pattern = "src/**/*.rs"
+
+[[evidence]]
+require = ["proof"]
+"""
+
+[[file]]
+path = ".duvet/requirements/my-spec.toml"
+contents = """
+[[spec]]
+target = "my-spec.md#result"
+level = "MUST"
+quote = '''
+The function MUST return zero.
+'''
+require = ["implementation", "proof"]
+
+[[spec]]
+target = "my-spec.md#memory"
+level = "MUST"
+quote = '''
+The function MUST NOT read or write memory.
+'''
+require = []
+
+[[spec]]
+target = "my-spec.md#registers"
+level = "MUST"
+quote = '''
+The function MUST NOT change a register.
+'''
+"""
+
+[[file]]
+path = "src/lib.rs"
+contents = """
+//= my-spec.md#result
+//# The function MUST return zero.
+
+//= my-spec.md#result
+//= type=test
+//# The function MUST return zero.
+
+//= my-spec.md#memory
+//# The function MUST NOT read or write memory.
+
+//= my-spec.md#registers
+//# The function MUST NOT change a register.
+"""
+
+[[file]]
+path = "my-spec.md"
+contents = """
+# My spec
+
+## Result
+
+The function MUST return zero.
+
+## Memory
+
+The function MUST NOT read or write memory.
+
+## Registers
+
+The function MUST NOT change a register.
+"""

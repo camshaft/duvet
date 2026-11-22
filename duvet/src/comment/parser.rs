@@ -182,6 +182,7 @@ impl Meta {
                 .map(|kind| kind.name().to_string())
                 .collect(),
             blob_link,
+            required: None,
         };
 
         Ok(annotation)

@@ -123,6 +123,8 @@ pub struct Annotation {
     pub feature: String,
     pub tags: BTreeSet<String>,
     pub blob_link: Option<Arc<str>>,
+    /// The evidence that a requirement needs, where the requirement itself says so
+    pub required: Option<Required>,
 }
 
 impl Annotation {
@@ -347,6 +349,107 @@ pub fn parse_type(v: &str) -> Result<(AnnotationType, Option<AnnotationKind>)> {
         "Invalid annotation type {:?}, expected one of {:?}",
         v, expected
     ))
+}
+
+/// What a citation is evidence of, under the name that the reports give it: the kind of the
+/// annotation, or its type where it has no kind.
+///
+/// A project can say which of these a requirement needs, see [`Required`].
+#[derive(Clone, Copy, Debug, PartialEq, PartialOrd, Eq, Ord, Hash)]
+pub enum Evidence {
+    Implementation,
+    Statement,
+    Implication,
+    Test,
+    Proof,
+    Exception,
+    Assumption,
+}
+
+impl Evidence {
+    pub const ALL: [Self; 7] = [
+        Self::Implementation,
+        Self::Statement,
+        Self::Implication,
+        Self::Test,
+        Self::Proof,
+        Self::Exception,
+        Self::Assumption,
+    ];
+
+    /// The name of the evidence, as the snapshot report writes it
+    pub fn name(self) -> &'static str {
+        match self {
+            Self::Implementation => "implementation",
+            Self::Statement => "statement",
+            Self::Implication => "implication",
+            Self::Test => "test",
+            Self::Proof => "proof",
+            Self::Exception => "exception",
+            Self::Assumption => "assumption",
+        }
+    }
+
+    /// The evidence that an annotation gives for the text that it cites.
+    ///
+    /// A requirement and a `todo` give none.
+    pub fn of(annotation: &Annotation) -> Option<Self> {
+        if let Some(kind) = AnnotationKind::of(annotation) {
+            return Some(match kind {
+                AnnotationKind::Statement => Self::Statement,
+                AnnotationKind::Proof => Self::Proof,
+                AnnotationKind::Assumption => Self::Assumption,
+            });
+        }
+
+        match annotation.anno {
+            AnnotationType::Citation => Some(Self::Implementation),
+            AnnotationType::Implication => Some(Self::Implication),
+            AnnotationType::Test => Some(Self::Test),
+            AnnotationType::Exception => Some(Self::Exception),
+            AnnotationType::Spec | AnnotationType::Todo => None,
+        }
+    }
+}
+
+impl fmt::Display for Evidence {
+    fn fmt(&self, f: &mut fmt::Formatter) -> fmt::Result {
+        f.write_str(self.name())
+    }
+}
+
+impl FromStr for Evidence {
+    type Err = Error;
+
+    fn from_str(v: &str) -> Result<Self, Self::Err> {
+        Self::ALL
+            .into_iter()
+            .find(|evidence| v == evidence.name())
+            .ok_or_else(|| {
+                error!(
+                    "Invalid evidence {:?}, expected one of {:?}",
+                    v,
+                    Self::ALL.map(Self::name)
+                )
+            })
+    }
+}
+
+/// The evidence that a requirement needs.
+///
+/// A requirement counts as complete once something cites it and something tests it, whatever
+/// their kinds. Where a project asks for more, each requirement names the evidence that has to
+/// cover the whole of its text.
+#[derive(Clone, Debug, Default, PartialEq, PartialOrd, Eq, Ord, Hash)]
+pub struct Required {
+    pub evidence: BTreeSet<Evidence>,
+}
+
+impl Required {
+    /// Returns `true` if the requirement needs nothing more than the default
+    pub fn is_empty(&self) -> bool {
+        self.evidence.is_empty()
+    }
 }
 
 // The order is in terms of priority from least to greatest
