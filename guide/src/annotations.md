@@ -168,7 +168,7 @@ It's really important that implementations validate untrusted input.
 '''
 ```
 
-A requirement in `toml` can say which kinds of citation it needs, with `require`, and how many different checkers have to prove it, with `checkers`. The report then fails unless each of them covers the whole text of the requirement, see [required evidence](./reports.md#required-evidence):
+A requirement in `toml` can say which kinds of citation it needs, with `require`, and how many different checkers have to prove it, with `checkers`. Each item in `require` needs full coverage; an item such as `["test", "proof"]` accepts either kind. See [required evidence](./reports.md#required-evidence):
 
 ```toml
 [[spec]]

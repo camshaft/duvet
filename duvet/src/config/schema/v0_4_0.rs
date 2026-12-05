@@ -100,16 +100,13 @@ impl Schema {
 
     pub fn load_evidence(&self, evidence: &mut Vec<config::Evidence>, _root: &Path) -> Result {
         for entry in self.evidence.iter() {
-            let required = annotation::Required {
-                evidence: entry
-                    .require
-                    .iter()
-                    .flatten()
-                    .copied()
-                    .map(From::from)
-                    .collect(),
+            let mut required = annotation::Required {
                 checkers: entry.checkers.unwrap_or_default(),
+                ..Default::default()
             };
+            for clause in entry.require.iter().flatten() {
+                required.add_clause(clause.clone(), |kind| Ok(kind.into()))?;
+            }
 
             let rule = config::Evidence::new(
                 entry.target.as_deref(),
@@ -431,8 +428,8 @@ pub struct Evidence {
     pub target: Option<String>,
     /// Only applies to the requirements at this level
     pub level: Option<Level>,
-    /// The kinds of citation that have to cover each of the requirements
-    pub require: Option<Vec<EvidenceKind>>,
+    /// Each item is required. A nested list accepts any one kind covering the whole requirement.
+    pub require: Option<Vec<annotation::EvidenceClause<EvidenceKind>>>,
     /// The number of different checkers that each have to prove each of the requirements
     pub checkers: Option<usize>,
 }
@@ -559,6 +556,24 @@ mod tests {
         }))
         .unwrap_err();
         assert!(error.to_string().contains("unknown variant"), "{error}");
+    }
+
+    #[test]
+    fn evidence_alternative_test() {
+        let load = |require| {
+            serde_json::from_value::<Schema>(serde_json::json!({
+                "evidence": [{ "require": require }]
+            }))
+        };
+        assert!(load(serde_json::json!(["implementation", ["test", "proof"]])).is_ok());
+        assert!(load(serde_json::json!([[]]))
+            .unwrap_err()
+            .to_string()
+            .contains("at least one"));
+        assert!(load(serde_json::json!([["prove", "test"]]))
+            .unwrap_err()
+            .to_string()
+            .contains("unknown variant"));
     }
 
     #[test]

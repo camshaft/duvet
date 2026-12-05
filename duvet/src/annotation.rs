@@ -561,6 +561,46 @@ impl FromStr for Evidence {
     }
 }
 
+/// One item in `require`: a kind, or a group where any one kind may cover the requirement.
+#[derive(Clone, Debug)]
+#[cfg_attr(test, derive(schemars::JsonSchema))]
+#[cfg_attr(test, schemars(untagged))]
+pub enum EvidenceClause<T> {
+    Kind(T),
+    Any(#[cfg_attr(test, schemars(length(min = 1)))] Vec<T>),
+}
+
+// Dispatch by input shape before deserializing each kind. An unknown kind
+// keeps the original kind enum's diagnostic, including its accepted names.
+impl<'de, T: serde::Deserialize<'de>> serde::Deserialize<'de> for EvidenceClause<T> {
+    fn deserialize<D: serde::Deserializer<'de>>(deserializer: D) -> Result<Self, D::Error> {
+        use serde::de::{value::StrDeserializer, Error, SeqAccess, Visitor};
+        struct ClauseVisitor<T>(std::marker::PhantomData<T>);
+        impl<'de, T: serde::Deserialize<'de>> Visitor<'de> for ClauseVisitor<T> {
+            type Value = EvidenceClause<T>;
+            fn expecting(&self, fmt: &mut fmt::Formatter<'_>) -> fmt::Result {
+                fmt.write_str("an evidence kind or a nonempty list of alternative kinds")
+            }
+            fn visit_str<E: Error>(self, name: &str) -> Result<Self::Value, E> {
+                T::deserialize(StrDeserializer::new(name)).map(EvidenceClause::Kind)
+            }
+            fn visit_seq<A: SeqAccess<'de>>(self, mut seq: A) -> Result<Self::Value, A::Error> {
+                let mut kinds = Vec::new();
+                while let Some(kind) = seq.next_element()? {
+                    kinds.push(kind);
+                }
+                if kinds.is_empty() {
+                    return Err(A::Error::custom(
+                        "an evidence alternative must name at least one kind",
+                    ));
+                }
+                Ok(EvidenceClause::Any(kinds))
+            }
+        }
+        deserializer.deserialize_any(ClauseVisitor(std::marker::PhantomData))
+    }
+}
+
 /// The evidence that a requirement needs.
 ///
 /// A requirement counts as complete once something cites it and something tests it, whatever
@@ -569,14 +609,32 @@ impl FromStr for Evidence {
 #[derive(Clone, Debug, Default, PartialEq, PartialOrd, Eq, Ord, Hash)]
 pub struct Required {
     pub evidence: BTreeSet<Evidence>,
+    pub alternatives: BTreeSet<BTreeSet<Evidence>>,
     /// The number of different checkers that each have to prove the whole of the requirement
     pub checkers: usize,
 }
 
 impl Required {
+    pub fn add_clause<T>(
+        &mut self,
+        clause: EvidenceClause<T>,
+        parse: impl Fn(T) -> Result<Evidence>,
+    ) -> Result {
+        match clause {
+            EvidenceClause::Kind(kind) => {
+                self.evidence.insert(parse(kind)?);
+            }
+            EvidenceClause::Any(kinds) => {
+                let kinds: BTreeSet<_> = kinds.into_iter().map(parse).collect::<Result<_>>()?;
+                self.alternatives.insert(kinds);
+            }
+        }
+        Ok(())
+    }
+
     /// Returns `true` if the requirement needs nothing more than the default
     pub fn is_empty(&self) -> bool {
-        self.evidence.is_empty() && self.checkers == 0
+        self.evidence.is_empty() && self.alternatives.is_empty() && self.checkers == 0
     }
 }
 
