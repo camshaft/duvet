@@ -2,7 +2,9 @@
 // SPDX-License-Identifier: Apache-2.0
 
 use crate::{
-    annotation::{Annotation, AnnotationLevel, AnnotationSet, AnnotationType, Required},
+    annotation::{
+        Annotation, AnnotationLevel, AnnotationSet, AnnotationType, EvidenceClause, Required,
+    },
     specification::Format,
     Error, Result,
 };
@@ -122,7 +124,7 @@ struct Spec {
     format: Option<Spanned<String>>,
     quote: Spanned<String>,
     /// The kinds of citation that have to cover the requirement
-    require: Option<Vec<Spanned<String>>>,
+    require: Option<Vec<Spanned<EvidenceClause<String>>>>,
     /// The number of different checkers that each have to prove the requirement
     checkers: Option<usize>,
 }
@@ -170,14 +172,16 @@ impl Spec {
                 checkers: self.checkers.unwrap_or_default(),
                 ..Default::default()
             };
-            for value in self.require.unwrap_or_default() {
-                let evidence = value.as_ref().parse().map_err(|err| {
-                    source
-                        .substr_range(value.span())
-                        .unwrap()
-                        .error(err, "defined here")
-                })?;
-                required.evidence.insert(evidence);
+            for clause in self.require.unwrap_or_default() {
+                let span = clause.span();
+                required
+                    .add_clause(clause.into_inner(), |name| name.parse())
+                    .map_err(|err| {
+                        source
+                            .substr_range(span)
+                            .unwrap()
+                            .error(err, "defined here")
+                    })?;
             }
             Some(required)
         } else {
@@ -668,5 +672,30 @@ require = ["prove"]
         assert!(annotations.is_empty());
         assert_eq!(errors.len(), 1, "{errors:?}");
         assert!(errors[0].contains("Invalid evidence"), "{errors:?}");
+    }
+
+    #[tokio::test]
+    async fn spec_require_alternative() {
+        let toml = r#"
+target = "sample.md#sum"
+[[spec]]
+quote = "The sum MUST match."
+require = ["implementation", ["test", "proof"]]
+"#;
+        let (annotations, errors) = load_beside_artifact("alternatives", toml).await;
+        assert!(errors.is_empty(), "{errors:?}");
+        let needed = annotations
+            .iter()
+            .next()
+            .unwrap()
+            .required
+            .as_ref()
+            .unwrap();
+        use crate::annotation::Evidence::{Implementation, Proof, Test};
+        assert_eq!(needed.evidence, [Implementation].into_iter().collect());
+        assert_eq!(
+            needed.alternatives,
+            [[Test, Proof].into_iter().collect()].into_iter().collect()
+        );
     }
 }

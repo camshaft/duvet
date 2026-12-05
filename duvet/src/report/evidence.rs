@@ -348,6 +348,12 @@ impl Requirement<'_> {
                 _ => {}
             }
         }
+        let alternatives: Vec<_> = self
+            .required
+            .alternatives
+            .iter()
+            .filter(|kinds| !kinds.iter().any(|kind| covered[*kind as usize] == len))
+            .collect();
 
         // the checkers that prove the whole of the requirement
         let checkers: Vec<_> = checked
@@ -359,7 +365,7 @@ impl Requirement<'_> {
         let lacks_checkers =
             checkers.len() < self.required.checkers && !missing.contains(&Evidence::Proof);
 
-        if missing.is_empty() && partial.is_empty() && !lacks_checkers {
+        if missing.is_empty() && partial.is_empty() && alternatives.is_empty() && !lacks_checkers {
             return;
         }
 
@@ -390,6 +396,20 @@ impl Requirement<'_> {
         let section = self.annotation.target_section().unwrap_or_default();
         let path = &self.target.path;
 
+        for kinds in alternatives {
+            let choices = kinds
+                .iter()
+                .map(|kind| format!("`{kind}`"))
+                .collect::<Vec<_>>()
+                .join(" or ");
+            push(
+                error!(
+                    "missing full coverage by {} in section {:?}\nof {}",
+                    choices, section, path
+                ),
+                &has,
+            );
+        }
         if !missing.is_empty() {
             let missing = List(&missing);
             push(
@@ -512,7 +532,7 @@ mod tests {
     fn required(evidence: &[Evidence]) -> Required {
         Required {
             evidence: evidence.iter().copied().collect(),
-            checkers: 0,
+            ..Default::default()
         }
     }
 
@@ -766,6 +786,61 @@ mod tests {
             for other in Evidence::ALL {
                 assert_eq!(found.contains(other), other == evidence);
             }
+        }
+    }
+
+    #[test]
+    fn alternatives_require_full_coverage_by_one_kind() {
+        use Evidence::{Implementation, Proof, Test};
+        let contents = "The output MUST match.";
+        let source = SourceFile::new("spec.md", contents).unwrap();
+        let target = Arc::new(target("spec.md"));
+        let annotation = Arc::new(requirement("spec.md#result", AnnotationLevel::Must));
+        let reference = Reference {
+            target: target.clone(),
+            annotation: crate::annotation::AnnotationWithId { id: 0, annotation },
+            text: source.substr_range(0..contents.len()).unwrap(),
+        };
+        let mut needed = required(&[Implementation]);
+        needed
+            .alternatives
+            .insert([Test, Proof].into_iter().collect());
+        let requirement = Requirement {
+            target: &target,
+            annotation: &reference.annotation,
+            required: &needed,
+            rule: None,
+            references: vec![&reference],
+        };
+        let check = |implemented, test_end, proof_start| {
+            let mut coverage = BTreeMap::new();
+            for offset in 0..contents.len() {
+                let mut found = Found::default();
+                if implemented {
+                    found.insert(Implementation);
+                }
+                if offset < test_end {
+                    found.insert(Test);
+                }
+                if offset >= proof_start {
+                    found.insert(Proof);
+                }
+                coverage.insert(offset, found);
+            }
+            let mut errors = vec![];
+            requirement.check(&coverage, &mut errors);
+            errors
+                .into_iter()
+                .map(|e| e.to_string())
+                .collect::<Vec<_>>()
+        };
+        let end = contents.len();
+        assert!(check(true, end, end).is_empty());
+        assert!(check(true, 0, 0).is_empty());
+        assert!(check(false, end, 0)[0].contains("missing `implementation`"));
+        for errors in [check(true, 0, end), check(true, 6, 6)] {
+            assert_eq!(errors.len(), 1);
+            assert!(errors[0].contains("missing full coverage by `test` or `proof`"));
         }
     }
 }

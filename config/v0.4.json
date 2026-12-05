@@ -90,13 +90,13 @@
           ]
         },
         "require": {
-          "description": "The kinds of citation that have to cover each of the requirements",
+          "description": "Each item is required. A nested list accepts any one kind covering the whole requirement.",
           "type": [
             "array",
             "null"
           ],
           "items": {
-            "$ref": "#/$defs/EvidenceKind"
+            "$ref": "#/$defs/EvidenceClause"
           }
         },
         "target": {
@@ -108,6 +108,21 @@
         }
       },
       "additionalProperties": false
+    },
+    "EvidenceClause": {
+      "description": "One item in `require`: a kind, or a group where any one kind may cover the requirement.",
+      "anyOf": [
+        {
+          "$ref": "#/$defs/EvidenceKind"
+        },
+        {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/EvidenceKind"
+          },
+          "minItems": 1
+        }
+      ]
     },
     "EvidenceKind": {
       "type": "string",
