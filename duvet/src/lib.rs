@@ -9,6 +9,7 @@ mod comment;
 mod config;
 mod convert;
 mod extract;
+mod extract_annotations;
 pub(crate) mod ids;
 mod init;
 mod merge;
@@ -31,6 +32,8 @@ pub enum Arguments {
     Init(init::Init),
     /// Extracts requirements out of a specification
     Extract(extract::Extract),
+    /// Extracts unresolved citations and annotations from explicit source files
+    ExtractAnnotations(extract_annotations::ExtractAnnotations),
     /// Generates reports for the project
     Report(report::Report),
     /// Queries requirement traceability using coverage data
@@ -52,6 +55,7 @@ impl Arguments {
         match self {
             Self::Init(args) => args.exec().await,
             Self::Extract(args) => args.exec().await,
+            Self::ExtractAnnotations(args) => args.exec().await,
             Self::Report(args) => args.exec().await,
             Self::Query(args) => args.exec().await,
             Self::Convert(args) => args.exec().await,
