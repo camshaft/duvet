@@ -37,6 +37,8 @@ struct Record<'a> {
     target: &'a str,
     quote: &'a str,
     kind: String,
+    format: String,
+    level: String,
     tags: &'a std::collections::BTreeSet<String>,
     comment: &'a str,
     tracking_issue: &'a str,
@@ -102,6 +104,8 @@ fn encode<'a>(annotations: impl Iterator<Item = &'a annotation::Annotation>) -> 
             target: &annotation.target,
             quote: &annotation.quote,
             kind: annotation.anno.to_string(),
+            format: annotation.format.to_string(),
+            level: annotation.level.to_string(),
             tags: &annotation.tags,
             comment: &annotation.comment,
             tracking_issue: &annotation.tracking_issue,
@@ -111,7 +115,17 @@ fn encode<'a>(annotations: impl Iterator<Item = &'a annotation::Annotation>) -> 
     records.sort_by(|a, b| {
         (a.source, a.annotation_bytes.start).cmp(&(b.source, b.annotation_bytes.start))
     });
-    serde_json::to_string(&records).into_diagnostic()
+    #[derive(Serialize)]
+    struct Output<'a> {
+        version: u8,
+        annotations: Vec<Record<'a>>,
+    }
+
+    serde_json::to_string(&Output {
+        version: 1,
+        annotations: records,
+    })
+    .into_diagnostic()
 }
 
 #[cfg(test)]
@@ -139,11 +153,45 @@ mod tests {
         let after = encode(a.iter().chain(b.iter()).map(AsRef::as_ref)).unwrap();
         assert_eq!(before, after);
         let value: serde_json::Value = serde_json::from_str(&before).unwrap();
-        assert_eq!(value[0]["source"], "a/same.rs");
-        assert_eq!(value[1]["source"], "b/same.rs");
-        assert_eq!(value[0]["target"], "missing.md#REQ-1");
-        assert_eq!(value[0]["quote"], "Content MUST remain.");
-        assert_eq!(value[0]["kind"], "TEST");
-        assert_eq!(value[0]["target_bytes"]["start"], 4);
+        assert_eq!(value["annotations"][0]["source"], "a/same.rs");
+        assert_eq!(value["annotations"][1]["source"], "b/same.rs");
+        assert_eq!(value["annotations"][0]["target"], "missing.md#REQ-1");
+        assert_eq!(value["annotations"][0]["quote"], "Content MUST remain.");
+        assert_eq!(value["annotations"][0]["kind"], "TEST");
+        assert_eq!(value["annotations"][0]["target_bytes"]["start"], 4);
+    }
+
+    #[test]
+    fn format_and_level_changes_are_serialized() {
+        let encode_source = |format, level| {
+            let input = format!("//= missing.md#REQ-1\n//= format={format}\n//= level={level}\n//# Content MUST remain.\n");
+            let file = SourceFile::new("source.rs", input.as_str()).unwrap();
+            let (parsed, errors) = comment::extract(
+                &file,
+                &comment::Pattern::default(),
+                annotation::AnnotationType::Citation,
+                None,
+            );
+            assert!(errors.is_empty());
+            let json = encode(parsed.iter().map(AsRef::as_ref)).unwrap();
+            serde_json::from_str::<serde_json::Value>(&json).unwrap()
+        };
+
+        let base = encode_source("auto", "AUTO");
+        let mut format_only = encode_source("ietf", "AUTO");
+        let mut level_only = encode_source("auto", "MUST");
+        assert_eq!(base["version"], 1);
+        assert_eq!(base["annotations"][0]["format"], "auto");
+        assert_eq!(base["annotations"][0]["level"], "AUTO");
+        assert_eq!(format_only["annotations"][0]["format"], "ietf");
+        assert_eq!(level_only["annotations"][0]["level"], "MUST");
+        assert_ne!(format_only, base);
+        assert_ne!(level_only, base);
+
+        // The replacements are equal-length; the output differs only by metadata.
+        format_only["annotations"][0]["format"] = "auto".into();
+        level_only["annotations"][0]["level"] = "AUTO".into();
+        assert_eq!(format_only, base);
+        assert_eq!(level_only, base);
     }
 }
