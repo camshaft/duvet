@@ -47,6 +47,12 @@ struct Meta {
 }
 
 impl Meta {
+    fn logical_target(&self) -> bool {
+        self.target
+            .as_ref()
+            .is_some_and(|target| target.starts_with("spec:"))
+    }
+
     fn set(&mut self, key: Option<Slice>, value: Slice) -> Result {
         let source_value = value.clone();
 
@@ -108,6 +114,7 @@ impl Meta {
         default_type: AnnotationType,
         blob_link: Option<Arc<str>>,
     ) -> Result<Annotation> {
+        let logical = self.logical_target();
         let first_meta = self.first_meta.unwrap();
         let source = first_meta.file().clone();
 
@@ -160,14 +167,14 @@ impl Meta {
             if idx == 0 {
                 original_quote = part.range();
             } else {
-                quote.push(' ');
+                quote.push(if logical { '\n' } else { ' ' });
             }
 
             original_text.start = original_text.start.min(part.range().start);
             original_text.end = original_text.end.max(part.range().end);
             original_quote.end = original_quote.end.max(part.range().end);
 
-            quote.push_str(part.trim());
+            quote.push_str(part);
         }
 
         let original_text = source.substr_range(original_text).unwrap();
@@ -271,6 +278,11 @@ impl<T: Iterator<Item = Token>> Parser<T> {
     }
 
     fn push_contents(&mut self, value: Slice) {
+        if self.meta.logical_target() {
+            self.contents.push(value);
+            return;
+        }
+
         let file = value.file();
         let value = value.trim();
         if !value.is_empty() {

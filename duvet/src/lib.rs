@@ -34,6 +34,8 @@ pub enum Arguments {
     Extract(extract::Extract),
     /// Extracts unresolved citations and annotations from explicit source files
     ExtractAnnotations(extract_annotations::ExtractAnnotations),
+    /// Checks extracted annotations against pinned logical specifications
+    ValidateAnnotations(report::validate_annotations::ValidateAnnotations),
     /// Generates reports for the project
     Report(report::Report),
     /// Queries requirement traceability using coverage data
@@ -56,6 +58,7 @@ impl Arguments {
             Self::Init(args) => args.exec().await,
             Self::Extract(args) => args.exec().await,
             Self::ExtractAnnotations(args) => args.exec().await,
+            Self::ValidateAnnotations(args) => args.exec().await,
             Self::Report(args) => args.exec().await,
             Self::Query(args) => args.exec().await,
             Self::Convert(args) => args.exec().await,

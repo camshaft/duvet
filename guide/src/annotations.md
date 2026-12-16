@@ -198,3 +198,54 @@ The function MUST return a 64-bit integer.
 ```
 
 Duvet reads the artifact and reports an error where its digest differs from the one in the table, so the citations cannot outlive the bytes they were made for. In the reports, the comment of each of these citations names the artifact and its digest. The `toml` file is loaded as a requirement file, by a `[[requirement]]` pattern in the [configuration](./config.md).
+
+## Logical specification citations
+
+Use `spec:<name>#<requirement-id>` to cite a requirement from a structured
+[Partimento](https://github.com/camshaft/partimento) export:
+
+```rust
+//= spec:transport#REQ-1
+//# Writes MUST be ordered.
+```
+
+Copy the **complete** decoded requirement statement. Each additional `//#`
+line starts a new line in the quotation. Duvet strips the source indentation,
+comment marker, and at most one space immediately after the marker. It
+treats CRLF as LF; all other whitespace, case and punctuation must match.
+Use an empty `//#` line if the statement ends with a newline. Do not wrap a
+single-line statement across several comment lines.
+
+Bind each name to a version-1 `partimento requirements` JSON artifact in
+`catalog.json`; use an exact artifact revision in build systems that can pin
+inputs. The artifact paths are relative to the catalog, not specification
+identifiers. No rendered document is read.
+
+```json
+{
+  "version": 1,
+  "specifications": [
+    {"name": "transport", "requirements": "inputs/transport.json"}
+  ]
+}
+```
+
+```sh
+duvet extract-annotations src/writer.rs > annotations.json
+duvet validate-annotations --catalog catalog.json \
+  --annotations annotations.json --output report.json
+```
+
+Validate a trusted extraction result against the same source files, relative
+to the current directory. Extraction does not read the catalog, so its result
+can be reused after edits to a specification or its evidence policy. By
+default the validation checks the literal text of every citation and enforces
+the evidence policy for cited requirements. Set `"complete": true` on a
+catalog entry to require implementation coverage and declared evidence for
+every requirement in that specification. Validation checks the recorded
+evidence types; it does not execute tests or proof checkers.
+
+Use the validator's exit status as the result. It writes a JSON v2 report
+only on success. When separate components have identically named files, use
+`--source-prefix` to give each component a distinct report path without
+renaming the source files or rerunning extraction.

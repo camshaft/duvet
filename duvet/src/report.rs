@@ -26,6 +26,7 @@ mod lcov;
 mod snapshot;
 mod stats;
 pub(crate) mod status;
+pub(crate) mod validate_annotations;
 
 use stats::Statistics;
 
