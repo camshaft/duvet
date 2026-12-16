@@ -236,18 +236,6 @@ fn load_catalog(
     Ok(documents)
 }
 
-fn logical_target(target: &str) -> Result<(&str, &str)> {
-    match target
-        .strip_prefix("spec:")
-        .and_then(|value| value.split_once('#'))
-    {
-        Some((spec, id)) if identifier(spec) && identifier(id) => Ok((spec, id)),
-        _ => Err(error!(
-            "expected spec:<name>#<requirement> rather than {target:?}"
-        )),
-    }
-}
-
 fn validate<'a>(
     mut documents: BTreeMap<String, Document>,
     raw: Records,
@@ -284,20 +272,29 @@ fn validate<'a>(
                 record.source
             ));
         }
-        let (name, id) = logical_target(&record.target)?;
+        let annotation = source_annotation(record, file)?;
+        let name = annotation.target_path();
+        let id = annotation
+            .target_section()
+            .filter(|id| !id.is_empty())
+            .ok_or_else(|| {
+                error!(
+                    "expected <specification>#<requirement> in {}:{}",
+                    annotation.source, annotation.anno_line
+                )
+            })?;
         let document = documents.get_mut(name).ok_or_else(|| {
             error!(
                 "unknown logical specification {name:?} in {}:{}",
-                record.source, record.line
+                annotation.source, annotation.anno_line
             )
         })?;
-        let Some(requirement) = document.requirements.get_mut(id) else {
+        let Some(requirement) = document.requirements.get_mut(id.as_ref()) else {
             return Err(error!(
                 "unknown requirement {id:?} in {name:?} at {}:{}",
-                record.source, record.line
+                annotation.source, annotation.anno_line
             ));
         };
-        let annotation = source_annotation(record, file)?;
         if annotation.quote != requirement.statement {
             let error = error!(
                 "stale or incomplete quote for {}: copy the full current requirement text from {}:{}",
@@ -313,7 +310,6 @@ fn validate<'a>(
     }
     let mut targets = BTreeMap::new();
     for (name, document) in documents {
-        let name = format!("spec:{name}");
         let specification = build_document(&name, document, &mut annotations)?;
         let target = Arc::new(Target {
             path: TargetPath::Path(name.into()),

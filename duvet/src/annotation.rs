@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: Apache-2.0
 
 use crate::{
+    comment::QuoteMode,
     source::SourceFile,
     specification::Format,
     target::{SpecificationMap, Target, TargetSet},
@@ -41,15 +42,22 @@ pub async fn specifications(
     Ok(specs)
 }
 
-#[query]
 pub async fn query(sources: Arc<HashSet<SourceFile>>) -> Result<AnnotationSet> {
+    query_with_quotes(sources, QuoteMode::Folded).await
+}
+
+#[query]
+pub(crate) async fn query_with_quotes(
+    sources: Arc<HashSet<SourceFile>>,
+    quotes: QuoteMode,
+) -> Result<AnnotationSet> {
     let mut errors = vec![];
 
     let mut tasks = tokio::task::JoinSet::new();
 
     for source in sources.iter() {
         let source = source.clone();
-        tasks.spawn(async move { source.annotations().await });
+        tasks.spawn(async move { source.annotations(quotes).await });
     }
 
     let mut annotations = BTreeSet::default();

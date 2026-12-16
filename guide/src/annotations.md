@@ -201,11 +201,11 @@ Duvet reads the artifact and reports an error where its digest differs from the 
 
 ## Logical specification citations
 
-Use `spec:<name>#<requirement-id>` to cite a requirement from a structured
+Use `<name>#<requirement-id>` to cite a requirement from a structured
 [Partimento](https://github.com/camshaft/partimento) export:
 
 ```rust
-//= spec:transport#REQ-1
+//= transport#REQ-1
 //# Writes MUST be ordered.
 ```
 

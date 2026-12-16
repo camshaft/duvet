@@ -5,7 +5,7 @@ use super::*;
 use crate::{comment, extract_annotations};
 
 const NORMATIVE: &str = "Writes MUST be ordered.";
-const CODE: &str = "//= spec:demo#REQ-1\n//# Writes MUST be ordered.\n";
+const CODE: &str = "//= demo#REQ-1\n//# Writes MUST be ordered.\n";
 
 fn requirements(statement: &str, evidence: &[&str]) -> serde_json::Value {
     serde_json::json!({
@@ -53,6 +53,7 @@ fn extract(code: &str) -> Records {
         &comment::Pattern::default(),
         AnnotationType::Citation,
         None,
+        comment::QuoteMode::Literal,
     );
     assert!(errors.is_empty(), "{errors:?}");
     let encoded = extract_annotations::encode(annotations.iter().map(AsRef::as_ref)).unwrap();
@@ -97,12 +98,12 @@ fn logical_identity_and_source_display_are_independent_of_rendered_path() {
             .map(|src| src.file_name.as_str())
             .collect();
         assert!(linked.contains(format!("{prefix}/same.rs").as_str()));
-        assert!(linked.contains("spec:demo/spec/requirements.toml"));
+        assert!(linked.contains("demo/spec/requirements.toml"));
         assert!(report
             .sources
             .inline
             .values()
-            .any(|src| src.file_name == "spec:demo"));
+            .any(|src| src.file_name == "demo"));
     }
 }
 
@@ -121,7 +122,7 @@ fn complete_literal_quote_rejects_append_punctuation_and_whitespace_edits() {
             "{error:?}"
         );
     }
-    let no_quote = "//= spec:demo#REQ-1\n";
+    let no_quote = "//= demo#REQ-1\n";
     let error = run(extract(no_quote), no_quote, NORMATIVE, &[], false, "source").unwrap_err();
     assert!(
         error.to_string().contains("invalid logical citation"),
@@ -131,8 +132,7 @@ fn complete_literal_quote_rejects_append_punctuation_and_whitespace_edits() {
 
 #[test]
 fn comment_transport_preserves_multiline_text_and_final_newline() {
-    let code =
-        "    //= spec:demo#REQ-1\r\n    //# Writes MUST\r\n    //#  be ordered.\r\n    //#\r\n";
+    let code = "    //= demo#REQ-1\r\n    //# Writes MUST\r\n    //#  be ordered.\r\n    //#\r\n";
     let raw = extract(code);
     assert_eq!(raw.annotations[0].quote, "Writes MUST\n be ordered.\n");
     run(
@@ -156,8 +156,23 @@ fn comment_transport_preserves_multiline_text_and_final_newline() {
     .to_string()
     .contains("stale or incomplete quote"));
     let legacy = "//= p.md#REQ-1\n//# Writes MUST\n//#  be ordered.\n//#\n";
+    // The raw extractor preserves whitespace for every target, while the
+    // existing reporter still folds the very same source.
     assert_eq!(
         extract(legacy).annotations[0].quote,
+        "Writes MUST\n be ordered.\n"
+    );
+    let file = SourceFile::new("legacy.rs", legacy).unwrap();
+    let (annotations, errors) = comment::extract(
+        &file,
+        &comment::Pattern::default(),
+        AnnotationType::Citation,
+        None,
+        comment::QuoteMode::Folded,
+    );
+    assert!(errors.is_empty());
+    assert_eq!(
+        annotations.first().unwrap().quote,
         "Writes MUST be ordered."
     );
 }
@@ -194,9 +209,10 @@ fn policy_changes_can_reuse_extraction_but_not_its_verdict() {
 #[test]
 fn unknown_name_and_requirement_do_not_fall_back() {
     for (target, label) in [
-        ("spec:other#REQ-1", "unknown logical specification"),
-        ("spec:demo#REQ-9", "unknown requirement"),
-        ("p.md#REQ-1", "expected spec:<name>#<requirement>"),
+        ("other#REQ-1", "unknown logical specification"),
+        ("demo#REQ-9", "unknown requirement"),
+        ("p.md#REQ-1", "unknown logical specification"),
+        ("demo", "expected <specification>#<requirement>"),
     ] {
         let code = format!("//= {target}\n//# {NORMATIVE}\n");
         let err = run(extract(&code), &code, NORMATIVE, &[], false, "source").unwrap_err();

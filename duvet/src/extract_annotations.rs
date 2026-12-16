@@ -102,7 +102,8 @@ impl ExtractAnnotations {
 
         // The scanner parses source only. In particular, never resolve a target
         // here: an absent or incorrect target remains input to validation.
-        let annotations = annotation::query(Arc::new(sources)).await?;
+        let annotations =
+            annotation::query_with_quotes(Arc::new(sources), comment::QuoteMode::Literal).await?;
         println!("{}", encode(annotations.iter().map(AsRef::as_ref))?);
         Ok(())
     }
@@ -160,6 +161,7 @@ mod tests {
                 &comment::Pattern::default(),
                 annotation::AnnotationType::Test,
                 None,
+                comment::QuoteMode::Literal,
             );
             assert!(errors.is_empty());
             annotations
@@ -188,6 +190,7 @@ mod tests {
                 &comment::Pattern::default(),
                 annotation::AnnotationType::Citation,
                 None,
+                comment::QuoteMode::Literal,
             );
             assert!(errors.is_empty());
             let json = encode(parsed.iter().map(AsRef::as_ref)).unwrap();

@@ -8,20 +8,28 @@ use crate::{
 use duvet_core::{error, file::SourceFile};
 use std::sync::Arc;
 
-pub mod parser;
+mod parser;
 pub mod tokenizer;
 
 #[cfg(test)]
 mod tests;
 
-pub fn extract(
+/// The legacy reporter folds prose; raw extraction keeps the decoded lines.
+#[derive(Clone, Copy, Debug, Eq, Hash, PartialEq)]
+pub(crate) enum QuoteMode {
+    Folded,
+    Literal,
+}
+
+pub(crate) fn extract(
     file: &SourceFile,
     pattern: &Pattern,
     default_type: AnnotationType,
     blob_link: Option<Arc<str>>,
+    quotes: QuoteMode,
 ) -> (AnnotationSet, Vec<Error>) {
     let tokens = tokenizer::tokens(file, pattern);
-    let mut parser = parser::parse(tokens, default_type, blob_link);
+    let mut parser = parser::parse(tokens, default_type, blob_link, quotes);
 
     let annotations = (&mut parser).map(Arc::new).collect();
     let errors = parser.errors();
