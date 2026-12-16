@@ -7,8 +7,8 @@ use crate::{comment, extract_annotations};
 const NORMATIVE: &str = "Writes MUST be ordered.";
 const CODE: &str = "//= spec:demo#REQ-1\n//# Writes MUST be ordered.\n";
 
-fn requirements(statement: &str, evidence: &[&str]) -> Partimento {
-    serde_json::from_value(serde_json::json!({
+fn requirements(statement: &str, evidence: &[&str]) -> serde_json::Value {
+    serde_json::json!({
         "format":"partimento-requirements",
         "schema_version":1,
         "requirements":[
@@ -28,8 +28,11 @@ fn requirements(statement: &str, evidence: &[&str]) -> Partimento {
                 "source":{"path":"spec/requirements.toml","line":10}
             }
         ]
-    }))
-    .unwrap()
+    })
+}
+
+fn encoded_requirements(statement: &str, evidence: &[&str]) -> Vec<u8> {
+    serde_json::to_vec(&requirements(statement, evidence)).unwrap()
 }
 
 fn catalog(complete: bool) -> Catalog {
@@ -64,7 +67,9 @@ fn run(
     complete: bool,
     prefix: &str,
 ) -> Result<json_v2::ReportV2> {
-    let documents = load_catalog(catalog(complete), |_| Ok(requirements(statement, evidence)))?;
+    let documents = load_catalog(catalog(complete), |_| {
+        Ok(encoded_requirements(statement, evidence))
+    })?;
     let cwd = ".".into();
     let report = validate(documents, raw, Some(prefix), &cwd, |path| {
         assert_eq!(path, "same.rs");
@@ -206,13 +211,13 @@ fn invalid_catalog_keys_and_paths_do_not_select_anything() {
         .specifications
         .push(catalog(false).specifications.remove(0));
     assert!(
-        matches!(load_catalog(duplicate, |_| Ok(requirements(NORMATIVE, &[]))), Err(err) if err.to_string().contains("duplicate logical specification"))
+        matches!(load_catalog(duplicate, |_| Ok(encoded_requirements(NORMATIVE, &[]))), Err(err) if err.to_string().contains("duplicate logical specification"))
     );
 
     let duplicated_ids = load_catalog(catalog(false), |_| {
         let mut input = requirements(NORMATIVE, &[]);
-        input.requirements[1].id = "REQ-1".into();
-        Ok(input)
+        input["requirements"][1]["id"] = "REQ-1".into();
+        Ok(serde_json::to_vec(&input).unwrap())
     });
     assert!(
         matches!(duplicated_ids, Err(err) if err.to_string().contains("duplicate requirement"))
@@ -220,4 +225,32 @@ fn invalid_catalog_keys_and_paths_do_not_select_anything() {
     for path in ["/etc/passwd", "a/../b", "a//b", "./a", "a\\b"] {
         assert!(relative(path).is_err(), "{path}");
     }
+}
+
+#[test]
+fn merge_unifies_only_identical_spec_exports() {
+    use crate::report::json_v2_merge::merge_reports;
+
+    let build = |prefix, evidence: &[&str]| {
+        run(extract(CODE), CODE, NORMATIVE, evidence, false, prefix).unwrap()
+    };
+    let caller = build("caller", &["implementation"]);
+    let provider = build("provider", &["implementation"]);
+    let merged = merge_reports(vec![caller.clone(), provider]).unwrap();
+    assert_eq!(merged.repositories.len(), 1);
+    assert_eq!(merged.annotations.requirement.len(), 2);
+    let requirements = &merged.annotations.requirement;
+    assert!(requirements
+        .values()
+        .any(|requirement| requirement.coverage.len() == 2));
+    for cite in merged.annotations.cite.values() {
+        let file = &merged.sources.linked[&cite.source.src].file_name;
+        assert!(file == "caller/same.rs" || file == "provider/same.rs");
+    }
+
+    // Identical normative text and authoring paths, different pinned policy.
+    let changed_export = build("provider", &[]);
+    let merged = merge_reports(vec![caller, changed_export]).unwrap();
+    assert_eq!(merged.repositories.len(), 2);
+    assert_eq!(merged.annotations.requirement.len(), 4);
 }

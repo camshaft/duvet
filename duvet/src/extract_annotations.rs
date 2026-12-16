@@ -54,8 +54,12 @@ pub(crate) struct Record {
 }
 
 pub(crate) fn source_digest(file: &duvet_core::file::SourceFile) -> String {
+    hex_digest(file.hash())
+}
+
+pub(crate) fn hex_digest(hash: &[u8; 32]) -> String {
     let mut digest = String::with_capacity(64);
-    for byte in file.hash() {
+    for byte in hash {
         write!(digest, "{byte:02x}").expect("writing a string cannot fail");
     }
     digest

@@ -249,3 +249,8 @@ Use the validator's exit status as the result. It writes a JSON v2 report
 only on success. When separate components have identically named files, use
 `--source-prefix` to give each component a distinct report path without
 renaming the source files or rerunning extraction.
+
+Report locations for requirement declarations are scoped to the digest of
+the exact Partimento export. Reports from different components can merge
+evidence for the same export without treating changed policies or a
+same-named TOML file from another export as the same declaration.

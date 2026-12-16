@@ -5,7 +5,7 @@ use crate::{
     annotation::{
         Annotation, AnnotationLevel, AnnotationType, AnnotationWithId, Evidence, Required,
     },
-    extract_annotations::{source_digest, Record, Records},
+    extract_annotations::{hex_digest, source_digest, Record, Records},
     reference::Reference,
     report::{evidence, json_v2, ReportResult, TargetReport},
     specification::{Format, Section, Specification},
@@ -13,7 +13,7 @@ use crate::{
     Result,
 };
 use clap::Parser;
-use duvet_core::{diagnostic::IntoDiagnostic, error, file::SourceFile};
+use duvet_core::{diagnostic::IntoDiagnostic, error, file::SourceFile, hash::Hasher};
 use serde::{de::DeserializeOwned, Deserialize};
 use std::{
     collections::{BTreeMap, BTreeSet, HashMap},
@@ -82,6 +82,7 @@ struct Location {
 
 struct Document {
     complete: bool,
+    source_namespace: Arc<str>,
     requirements: BTreeMap<String, Normative>,
 }
 
@@ -98,7 +99,7 @@ impl ValidateAnnotations {
         let catalog: Catalog = read_json(&self.catalog)?;
         let catalog_path = self.catalog.canonicalize().into_diagnostic()?;
         let catalog_root = catalog_path.parent().expect("catalog file has a parent");
-        let documents = load_catalog(catalog, |path| read_json(&resolve(catalog_root, path)?))?;
+        let documents = load_catalog(catalog, |path| read(&resolve(catalog_root, path)?))?;
         let root = std::env::current_dir()
             .into_diagnostic()?
             .canonicalize()
@@ -113,9 +114,12 @@ impl ValidateAnnotations {
     }
 }
 
+fn read(path: &Path) -> Result<Vec<u8>> {
+    fs::read(path).map_err(|err| error!("reading {}: {err}", path.display()))
+}
+
 fn read_json<T: DeserializeOwned>(path: &Path) -> Result<T> {
-    let bytes = fs::read(path).map_err(|err| error!("reading {}: {err}", path.display()))?;
-    serde_json::from_slice(&bytes).map_err(|err| error!("parsing {}: {err}", path.display()))
+    serde_json::from_slice(&read(path)?).map_err(|err| error!("parsing {}: {err}", path.display()))
 }
 
 fn relative(path: &str) -> Result {
@@ -157,7 +161,7 @@ fn identifier(value: &str) -> bool {
 
 fn load_catalog(
     catalog: Catalog,
-    mut load: impl FnMut(&str) -> Result<Partimento>,
+    mut load: impl FnMut(&str) -> Result<Vec<u8>>,
 ) -> Result<BTreeMap<String, Document>> {
     if catalog.version != 1 || catalog.specifications.is_empty() {
         return Err(error!(
@@ -176,7 +180,14 @@ fn load_catalog(
             return Err(error!("duplicate logical specification {:?}", entry.name));
         }
         relative(&entry.requirements)?;
-        let input = load(&entry.requirements)?;
+        let bytes = load(&entry.requirements)?;
+        let input: Partimento = serde_json::from_slice(&bytes)
+            .map_err(|err| error!("parsing {:?}: {err}", entry.requirements))?;
+        // These authoring paths refer to an exact export, not an available
+        // checkout or web endpoint. Reuse the repository namespace so the v2
+        // merge guard can distinguish pinned origins without any path guesses.
+        let digest = hex_digest(&Hasher::hash(&bytes));
+        let source_namespace = format!("duvet+partimento:blake3:{digest}").into();
         if input.format != "partimento-requirements"
             || input.schema_version != 1
             || input.requirements.is_empty()
@@ -217,6 +228,7 @@ fn load_catalog(
             entry.name,
             Document {
                 complete: entry.complete,
+                source_namespace,
                 requirements,
             },
         );
@@ -461,7 +473,7 @@ fn build_document(
             tracking_issue: String::new(),
             feature: String::new(),
             tags: BTreeSet::new(),
-            blob_link: None,
+            blob_link: Some(document.source_namespace.clone()),
             required: (!evidence.is_empty()).then_some(Required {
                 evidence,
                 checkers: 0,
