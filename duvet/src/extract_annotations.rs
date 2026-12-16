@@ -4,9 +4,10 @@
 use crate::{annotation, comment, source::SourceFile, Result};
 use clap::Parser;
 use duvet_core::{diagnostic::IntoDiagnostic, error};
-use serde::Serialize;
+use serde::{Deserialize, Serialize};
 use std::{
-    collections::HashSet,
+    collections::{BTreeSet, HashSet},
+    fmt::Write as _,
     ops::Range,
     path::{Component, PathBuf},
     sync::Arc,
@@ -27,22 +28,41 @@ pub struct ExtractAnnotations {
     comment_pattern: Option<String>,
 }
 
-#[derive(Serialize)]
-struct Record<'a> {
-    source: &'a str,
-    line: usize,
-    annotation_bytes: Range<usize>,
-    target_bytes: Range<usize>,
-    quote_bytes: Range<usize>,
-    target: &'a str,
-    quote: &'a str,
-    kind: String,
-    format: String,
-    level: String,
-    tags: &'a std::collections::BTreeSet<String>,
-    comment: &'a str,
-    tracking_issue: &'a str,
-    feature: &'a str,
+#[derive(Serialize, Deserialize)]
+pub(crate) struct Records {
+    pub version: u8,
+    pub annotations: Vec<Record>,
+}
+
+#[derive(Serialize, Deserialize)]
+pub(crate) struct Record {
+    pub source: String,
+    pub source_blake3: String,
+    pub line: usize,
+    pub annotation_bytes: Range<usize>,
+    pub target_bytes: Range<usize>,
+    pub quote_bytes: Range<usize>,
+    pub target: String,
+    pub quote: String,
+    pub kind: String,
+    pub format: String,
+    pub level: String,
+    pub tags: BTreeSet<String>,
+    pub comment: String,
+    pub tracking_issue: String,
+    pub feature: String,
+}
+
+pub(crate) fn source_digest(file: &duvet_core::file::SourceFile) -> String {
+    hex_digest(file.hash())
+}
+
+pub(crate) fn hex_digest(hash: &[u8; 32]) -> String {
+    let mut digest = String::with_capacity(64);
+    for byte in hash {
+        write!(digest, "{byte:02x}").expect("writing a string cannot fail");
+    }
+    digest
 }
 
 impl ExtractAnnotations {
@@ -82,13 +102,16 @@ impl ExtractAnnotations {
 
         // The scanner parses source only. In particular, never resolve a target
         // here: an absent or incorrect target remains input to validation.
-        let annotations = annotation::query(Arc::new(sources)).await?;
+        let annotations =
+            annotation::query_with_quotes(Arc::new(sources), comment::QuoteMode::Literal).await?;
         println!("{}", encode(annotations.iter().map(AsRef::as_ref))?);
         Ok(())
     }
 }
 
-fn encode<'a>(annotations: impl Iterator<Item = &'a annotation::Annotation>) -> Result<String> {
+pub(crate) fn encode<'a>(
+    annotations: impl Iterator<Item = &'a annotation::Annotation>,
+) -> Result<String> {
     let mut records = Vec::new();
     for annotation in annotations {
         let source = annotation
@@ -96,32 +119,27 @@ fn encode<'a>(annotations: impl Iterator<Item = &'a annotation::Annotation>) -> 
             .to_str()
             .ok_or_else(|| error!("Source path is not UTF-8"))?;
         records.push(Record {
-            source,
+            source: source.into(),
+            source_blake3: source_digest(annotation.original_text.file()),
             line: annotation.anno_line,
             annotation_bytes: annotation.original_text.range(),
             target_bytes: annotation.original_target.range(),
             quote_bytes: annotation.original_quote.range(),
-            target: &annotation.target,
-            quote: &annotation.quote,
+            target: annotation.target.clone(),
+            quote: annotation.quote.clone(),
             kind: annotation.anno.to_string(),
             format: annotation.format.to_string(),
             level: annotation.level.to_string(),
-            tags: &annotation.tags,
-            comment: &annotation.comment,
-            tracking_issue: &annotation.tracking_issue,
-            feature: &annotation.feature,
+            tags: annotation.tags.clone(),
+            comment: annotation.comment.clone(),
+            tracking_issue: annotation.tracking_issue.clone(),
+            feature: annotation.feature.clone(),
         });
     }
     records.sort_by(|a, b| {
-        (a.source, a.annotation_bytes.start).cmp(&(b.source, b.annotation_bytes.start))
+        (&a.source, a.annotation_bytes.start).cmp(&(&b.source, b.annotation_bytes.start))
     });
-    #[derive(Serialize)]
-    struct Output<'a> {
-        version: u8,
-        annotations: Vec<Record<'a>>,
-    }
-
-    serde_json::to_string(&Output {
+    serde_json::to_string(&Records {
         version: 1,
         annotations: records,
     })
@@ -143,6 +161,7 @@ mod tests {
                 &comment::Pattern::default(),
                 annotation::AnnotationType::Test,
                 None,
+                comment::QuoteMode::Literal,
             );
             assert!(errors.is_empty());
             annotations
@@ -171,6 +190,7 @@ mod tests {
                 &comment::Pattern::default(),
                 annotation::AnnotationType::Citation,
                 None,
+                comment::QuoteMode::Literal,
             );
             assert!(errors.is_empty());
             let json = encode(parsed.iter().map(AsRef::as_ref)).unwrap();
@@ -188,7 +208,14 @@ mod tests {
         assert_ne!(format_only, base);
         assert_ne!(level_only, base);
 
-        // The replacements are equal-length; the output differs only by metadata.
+        // The replacements are equal-length, so spans stay fixed. Editing
+        // either metadata field also changes the digest of the source file.
+        for changed in [&mut format_only, &mut level_only] {
+            let digest = &mut changed["annotations"][0]["source_blake3"];
+            let original = &base["annotations"][0]["source_blake3"];
+            assert_ne!(digest, original);
+            *digest = original.clone();
+        }
         format_only["annotations"][0]["format"] = "auto".into();
         level_only["annotations"][0]["level"] = "AUTO".into();
         assert_eq!(format_only, base);

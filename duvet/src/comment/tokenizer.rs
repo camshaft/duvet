@@ -64,7 +64,9 @@ impl<'a> Tokenizer<'a> {
         }
 
         if let Some(content) = content.strip_prefix(self.content_prefix) {
-            let content = content.trim_start();
+            // Reserve one optional separator after the marker; later, only
+            // legacy annotations trim the actual content.
+            let content = content.strip_prefix(' ').unwrap_or(content);
             return self.on_content(content, line_no);
         }
 

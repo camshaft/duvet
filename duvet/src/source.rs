@@ -3,7 +3,8 @@
 
 use crate::{
     annotation::{AnnotationSet, AnnotationType},
-    comment, Error,
+    comment::{self, QuoteMode},
+    Error,
 };
 use duvet_core::path::Path;
 use std::sync::Arc;
@@ -22,7 +23,7 @@ pub enum SourceFile {
 }
 
 impl SourceFile {
-    pub async fn annotations(&self) -> (AnnotationSet, Vec<Error>) {
+    pub(crate) async fn annotations(&self, quotes: QuoteMode) -> (AnnotationSet, Vec<Error>) {
         match self {
             Self::Text {
                 pattern,
@@ -30,7 +31,9 @@ impl SourceFile {
                 path,
                 blob_link,
             } => match duvet_core::vfs::read_string(path).await {
-                Ok(text) => comment::extract(&text, pattern, *default_type, blob_link.clone()),
+                Ok(text) => {
+                    comment::extract(&text, pattern, *default_type, blob_link.clone(), quotes)
+                }
                 Err(err) => (Default::default(), vec![err]),
             },
             Self::Toml(file) => toml::load(file).await,

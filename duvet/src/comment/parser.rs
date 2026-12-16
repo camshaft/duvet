@@ -1,7 +1,7 @@
 // Copyright Amazon.com, Inc. or its affiliates. All Rights Reserved.
 // SPDX-License-Identifier: Apache-2.0
 
-use super::tokenizer::Token;
+use super::{tokenizer::Token, QuoteMode};
 use crate::{
     annotation::{self, Annotation, AnnotationKind, AnnotationLevel, AnnotationType, ProofField},
     specification::Format,
@@ -18,6 +18,7 @@ pub fn parse<T: IntoIterator<Item = Token>>(
     tokens: T,
     default_type: AnnotationType,
     blob_link: Option<Arc<str>>,
+    quotes: QuoteMode,
 ) -> Parser<T::IntoIter> {
     Parser {
         prev_line: 0,
@@ -27,6 +28,7 @@ pub fn parse<T: IntoIterator<Item = Token>>(
         tokens: tokens.into_iter(),
         default_type,
         blob_link,
+        quotes,
     }
 }
 
@@ -107,6 +109,7 @@ impl Meta {
         contents: Vec<Slice>,
         default_type: AnnotationType,
         blob_link: Option<Arc<str>>,
+        quotes: QuoteMode,
     ) -> Result<Annotation> {
         let first_meta = self.first_meta.unwrap();
         let source = first_meta.file().clone();
@@ -160,14 +163,17 @@ impl Meta {
             if idx == 0 {
                 original_quote = part.range();
             } else {
-                quote.push(' ');
+                quote.push(match quotes {
+                    QuoteMode::Folded => ' ',
+                    QuoteMode::Literal => '\n',
+                });
             }
 
             original_text.start = original_text.start.min(part.range().start);
             original_text.end = original_text.end.max(part.range().end);
             original_quote.end = original_quote.end.max(part.range().end);
 
-            quote.push_str(part.trim());
+            quote.push_str(part);
         }
 
         let original_text = source.substr_range(original_text).unwrap();
@@ -223,6 +229,7 @@ pub struct Parser<T> {
     errors: Vec<Error>,
     tokens: T,
     blob_link: Option<Arc<str>>,
+    quotes: QuoteMode,
 }
 
 impl<T: Iterator<Item = Token>> Parser<T> {
@@ -271,6 +278,11 @@ impl<T: Iterator<Item = Token>> Parser<T> {
     }
 
     fn push_contents(&mut self, value: Slice) {
+        if matches!(self.quotes, QuoteMode::Literal) {
+            self.contents.push(value);
+            return;
+        }
+
         let file = value.file();
         let value = value.trim();
         if !value.is_empty() {
@@ -292,7 +304,12 @@ impl<T: Iterator<Item = Token>> Parser<T> {
 
         ensure!(meta.first_meta.is_some(), None);
 
-        match meta.build(contents, self.default_type, self.blob_link.clone()) {
+        match meta.build(
+            contents,
+            self.default_type,
+            self.blob_link.clone(),
+            self.quotes,
+        ) {
             Ok(anno) => Some(anno),
             Err(err) => {
                 self.errors.push(err);
