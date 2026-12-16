@@ -201,7 +201,14 @@ mod tests {
         assert_ne!(format_only, base);
         assert_ne!(level_only, base);
 
-        // The replacements are equal-length; the output differs only by metadata.
+        // The replacements are equal-length, so spans stay fixed. Editing
+        // either metadata field also changes the digest of the source file.
+        for changed in [&mut format_only, &mut level_only] {
+            let digest = &mut changed["annotations"][0]["source_blake3"];
+            let original = &base["annotations"][0]["source_blake3"];
+            assert_ne!(digest, original);
+            *digest = original.clone();
+        }
         format_only["annotations"][0]["format"] = "auto".into();
         level_only["annotations"][0]["level"] = "AUTO".into();
         assert_eq!(format_only, base);
