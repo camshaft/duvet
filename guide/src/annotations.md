@@ -206,15 +206,15 @@ Use `<name>#<requirement-id>` to cite a requirement from a structured
 
 ```rust
 //= transport#REQ-1
-//# Writes MUST be ordered.
+//# Writes MUST
+//# be ordered.
 ```
 
-Copy the **complete** decoded requirement statement. Each additional `//#`
-line starts a new line in the quotation. Duvet strips the source indentation,
-comment marker, and at most one space immediately after the marker. It
-treats CRLF as LF; all other whitespace, case and punctuation must match.
-Use an empty `//#` line if the statement ends with a newline. Do not wrap a
-single-line statement across several comment lines.
+Copy the **complete** decoded requirement statement. You can wrap it across
+comment lines at existing spaces. Runs of whitespace, including line breaks,
+are equivalent; case, punctuation, and word boundaries must still match.
+This only affects comparison, not the extracted quotation, its source
+locations, or the requirement text recorded in the report.
 
 Bind each name to a version-1 `partimento requirements` JSON artifact in
 `catalog.json`; use an exact artifact revision in build systems that can pin

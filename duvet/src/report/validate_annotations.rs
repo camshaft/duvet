@@ -199,7 +199,7 @@ fn load_catalog(
         }
         let mut requirements = BTreeMap::new();
         for req in input.requirements {
-            let statement = req.statement.replace("\r\n", "\n");
+            let statement = req.statement;
             if !identifier(&req.id) || statement.trim().is_empty() || req.source.line == 0 {
                 return Err(error!("invalid requirement {:?} in {}", req.id, entry.name));
             }
@@ -295,7 +295,14 @@ fn validate<'a>(
                 annotation.source, annotation.anno_line
             ));
         };
-        if annotation.quote != requirement.statement {
+        // Permit wrapping only at existing whitespace boundaries. The
+        // legacy matcher also adjusts punctuation; neither side of this
+        // comparison is rewritten or searched for a matching substring.
+        if !annotation
+            .quote
+            .split_whitespace()
+            .eq(requirement.statement.split_whitespace())
+        {
             let error = error!(
                 "stale or incomplete quote for {}: copy the full current requirement text from {}:{}",
                 annotation.target,

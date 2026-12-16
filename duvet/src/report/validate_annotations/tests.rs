@@ -108,13 +108,16 @@ fn logical_identity_and_source_display_are_independent_of_rendered_path() {
 }
 
 #[test]
-fn complete_literal_quote_rejects_append_punctuation_and_whitespace_edits() {
+fn whole_quote_rejects_non_whitespace_edits_and_changed_word_boundaries() {
     for revised in [
         "Writes MUST be ordered. Concurrent writes MUST also wait.",
         "Writes MUST be ordered!",
-        "Writes MUST be  ordered.",
-        " Writes MUST be ordered.",
-        "Writes MUST be ordered. ",
+        "Writes must be ordered.",
+        "Writes MUST be strictly ordered.",
+        "Writes MUST ordered.",
+        "Writes MUST beordered.",
+        "Writes MUST be ord ered.",
+        "Writes MUST be ordered .",
     ] {
         let error = run(extract(CODE), CODE, revised, &[], false, "source").unwrap_err();
         assert!(
@@ -122,6 +125,19 @@ fn complete_literal_quote_rejects_append_punctuation_and_whitespace_edits() {
             "{error:?}"
         );
     }
+    let hyphenated = "//= demo#REQ-1\n//# Writes MUST be well-\n//# ordered.\n";
+    assert!(run(
+        extract(hyphenated),
+        hyphenated,
+        "Writes MUST be well-ordered.",
+        &[],
+        false,
+        "source"
+    )
+    .unwrap_err()
+    .to_string()
+    .contains("stale or incomplete quote"));
+
     let no_quote = "//= demo#REQ-1\n";
     let error = run(extract(no_quote), no_quote, NORMATIVE, &[], false, "source").unwrap_err();
     assert!(
@@ -131,30 +147,21 @@ fn complete_literal_quote_rejects_append_punctuation_and_whitespace_edits() {
 }
 
 #[test]
-fn comment_transport_preserves_multiline_text_and_final_newline() {
+fn wrapping_matches_without_changing_extracted_or_reported_text() {
     let code = "    //= demo#REQ-1\r\n    //# Writes MUST\r\n    //#  be ordered.\r\n    //#\r\n";
     let raw = extract(code);
     assert_eq!(raw.annotations[0].quote, "Writes MUST\n be ordered.\n");
-    run(
-        raw,
-        code,
-        "Writes MUST\r\n be ordered.\r\n",
-        &[],
-        false,
-        "source",
-    )
-    .unwrap();
-    assert!(run(
-        extract(code),
-        code,
-        "Writes MUST\n be ordered.",
-        &[],
-        false,
-        "source"
-    )
-    .unwrap_err()
-    .to_string()
-    .contains("stale or incomplete quote"));
+    let span = raw.annotations[0].quote_bytes.clone();
+    assert!(code[span].contains("\r\n    //#  be ordered."));
+    run(raw, code, NORMATIVE, &[], false, "source").unwrap();
+
+    let authored = "  Writes\tMUST\r\n be ordered. \r\n";
+    let report = run(extract(CODE), CODE, authored, &[], false, "source").unwrap();
+    assert!(report
+        .sources
+        .inline
+        .values()
+        .any(|spec| spec.contents.contains(authored)));
     let legacy = "//= p.md#REQ-1\n//# Writes MUST\n//#  be ordered.\n//#\n";
     // The raw extractor preserves whitespace for every target, while the
     // existing reporter still folds the very same source.
